@@ -1,11 +1,13 @@
 from pathlib import Path
 import sys
+import signal
 from time import monotonic
 
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QIcon, QPainter, QColor, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton,
-    QSlider, QVBoxLayout, QWidget, QMessageBox,
+    QSlider, QVBoxLayout, QWidget, QMessageBox, QSystemTrayIcon, QMenu,
 )
 
 from corne_live.state.keypress import PressState
@@ -14,12 +16,19 @@ from corne_live.devices.vial_matrix import VialMatrix
 from corne_live.keymap.fixture import synthetic_keymap
 from corne_live.keymap.model import Keymap
 from corne_live.keymap.vial import load_vial
+from corne_live.ui.options import Options
 
 
 class Preview(QWidget):
-    def __init__(self, keymap: Keymap | None = None):
+    def __init__(self, keymap: Keymap | None = None, options: Options | None = None):
         super().__init__()
+        self.options = options if options is not None else Options(configure=True)
+        self.tray = None
+        self.badge = None
+        self.requested_device_path = None
         self.keymap = keymap if keymap is not None else synthetic_keymap()
+        if not 0 <= self.options.layer < len(self.keymap.layers):
+            raise ValueError(f"Layer {self.options.layer} is outside this keymap.")
         self.state = PressState(self.keymap)
         self.raw = None
         self.matrix = None
@@ -85,7 +94,7 @@ class Preview(QWidget):
             root.addLayout(input_controls)
             self.refresh_devices()
         self.board = QFrame()
-        unit = 58
+        unit = self.options.key_unit
         width = round((max(key.x for key in self.keymap.keys) + 1) * unit)
         height = round((max(key.y for key in self.keymap.keys) + 1) * unit)
         self.board.setFixedSize(width, height)
@@ -94,7 +103,7 @@ class Preview(QWidget):
         for key in self.keymap.keys:
             button = QPushButton(self.board)
             button.setProperty("keycap", True)
-            button.setGeometry(round(key.x * unit), round(key.y * unit), unit - 5, unit - 5)
+            button.setGeometry(round(key.x * unit), round(key.y * unit), unit - max(2, unit // 12), unit - max(2, unit // 12))
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             self.buttons[key.position] = button
         root.addWidget(self.board)
@@ -111,9 +120,135 @@ class Preview(QWidget):
         controls.addWidget(self.pause)
         root.addLayout(controls)
         self.layer.currentIndexChanged.connect(self.update_labels)
-        self.update_labels(0)
-        self.setWindowOpacity(0.9)
+        self.layer.setCurrentIndex(self.options.layer)
+        self.update_labels(self.options.layer)
+        self.setWindowOpacity(self.options.opacity)
+        if not self.options.configure:
+            self.make_overlay(root, unit)
         self.setFixedSize(self.sizeHint())
+
+    def make_overlay(self, root, unit: int):
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool |
+                            Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        if not self.options.interactive:
+            self.setWindowFlag(Qt.WindowType.WindowTransparentForInput)
+        for child in self.findChildren(QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly):
+            if child is not self.board:
+                child.hide()
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        font_size = round(7 + (unit - 29) * 5 / 29)
+        self.setStyleSheet(f"""
+            QWidget {{ background: transparent; color: #eaf9f6; }}
+            QPushButton[keycap="true"] {{ background: rgba(22, 34, 40, 170);
+                border: 1px solid rgba(135, 193, 184, 185);
+                border-radius: {max(2, unit // 9)}px; padding: 0;
+                font-weight: 600; font-size: {font_size}px; }}
+            QPushButton[keycap="true"]:pressed, QPushButton[live="true"] {{
+                background: #85e2bd; border: 1px solid #c7ffeb; color: #122a23; }}
+            QMenu {{ background: #1b282e; color: #eaf9f6; border: 1px solid #48616a; }}
+            QMenu::item {{ padding: 5px 20px; }}
+            QMenu::item:selected {{ background: #36534f; }}
+            QLabel {{ color: #eaf9f6; background: rgba(20, 32, 39, 170);
+                border-radius: 3px; font-size: {font_size}px; padding: 1px; }}
+        """)
+        self.badge = QLabel(self.board)
+        self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        badge_width = round(2.25 * unit)
+        self.badge.setGeometry((self.board.width() - badge_width) // 2, 0, badge_width, max(15, unit // 2))
+        self.set_status(self.status.text())
+        self.create_tray()
+
+    def create_tray(self):
+        pixmap = QPixmap(32, 32)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setBrush(QColor("#85e2bd"))
+        painter.setPen(Qt.PenStyle.NoPen)
+        for x in (2, 11, 21):
+            for y in (7, 16):
+                painter.drawRoundedRect(x, y, 8, 8, 2, 2)
+        painter.end()
+        self.tray = QSystemTrayIcon(QIcon(pixmap), self)
+        menu = QMenu(self)
+        self.tray_pause = menu.addAction("Pause")
+        self.tray_pause.triggered.connect(lambda: self.pause.setChecked(not self.pause.isChecked()))
+        resync = menu.addMenu("Starting layer")
+        for index in range(len(self.keymap.layers)):
+            resync.addAction(f"Layer {index}", lambda checked=False, index=index: self.resync_layer(index))
+        menu.addSeparator()
+        menu.addAction("Exit", self.close)
+        self.tray.setContextMenu(menu)
+        self.tray.setToolTip(self.status.text())
+        self.tray.show()
+
+    def set_status(self, message: str):
+        self.status.setText(message)
+        if self.badge is not None:
+            if self.pause.isChecked():
+                text = "Paused"
+            elif self.matrix is not None:
+                text = f"L{max(self.inferred_layers or {0})} · est" if self.inference.ready else "Release keys"
+            elif self.options.mode != "preview" and (self.raw is None or self.raw.selected is None):
+                text = "Offline"
+            else:
+                text = f"L{self.layer.currentIndex()} · manual"
+            self.badge.setText(text)
+            if self.tray is not None:
+                self.tray.setToolTip(message)
+
+    def resync_layer(self, layer: int):
+        if self.layer.currentIndex() == layer:
+            self.update_labels(layer)
+        else:
+            self.layer.setCurrentIndex(layer)
+        self.set_status(self.status.text())
+
+    def place_overlay(self):
+        screen = self.screen().availableGeometry()
+        margin = 16
+        horizontal = self.options.position.split("-")[-1]
+        x = {"left": screen.left() + margin, "right": screen.right() - self.width() - margin + 1,
+             "center": screen.center().x() - self.width() // 2}[horizontal]
+        if self.options.position.startswith("top"):
+            y = screen.top() + margin
+        elif self.options.position.startswith("bottom"):
+            y = screen.bottom() - self.height() - margin + 1
+        else:
+            y = screen.center().y() - self.height() // 2
+        self.move(x, y)
+
+    def start_requested_mode(self):
+        if self.options.mode == "preview":
+            return
+        if self.raw is None:
+            self.set_status("Live input requires native Windows Python.")
+            return
+        selector = self.options.device or "55D4:0461"
+        self.refresh_devices()
+        matches = []
+        for index in range(1, self.devices.count()):
+            device = self.devices.itemData(index)
+            if self.requested_device_path is not None:
+                if device.path == self.requested_device_path:
+                    matches.append(index)
+            elif selector == str(index) or device.label.upper().endswith(f"USB {selector.upper()}"):
+                matches.append(index)
+        if len(matches) != 1:
+            self.set_status("Requested keyboard could not be uniquely identified. Use --list-keyboards.")
+            if self.tray is not None:
+                self.tray.showMessage("Corne Live", self.status.text(), QSystemTrayIcon.MessageIcon.Warning)
+            return
+        self.devices.setCurrentIndex(matches[0])
+        self.requested_device_path = self.devices.currentData().path
+        if self.options.mode == "matrix":
+            self.toggle_matrix()
+        else:
+            self.toggle_capture()
+        if self.matrix is None and self.raw.selected is None and self.tray is not None:
+            self.tray.showMessage("Corne Live", self.status.text(), QSystemTrayIcon.MessageIcon.Warning)
 
     def update_labels(self, layer: int):
         self.state.layer = layer
@@ -150,7 +285,7 @@ class Preview(QWidget):
             for device in self.raw.devices():
                 self.devices.addItem(device.label, device)
         except OSError as error:
-            self.status.setText(f"Could not enumerate keyboards: {error}")
+            self.set_status(f"Could not enumerate keyboards: {error}")
 
     def toggle_capture(self):
         if self.raw.selected is not None:
@@ -158,18 +293,18 @@ class Preview(QWidget):
             return
         device = self.devices.currentData()
         if device is None:
-            self.status.setText("Select the Corne receiver first.")
+            self.set_status("Select the Corne receiver first.")
             return
         try:
             self.raw.start(device, int(self.winId()))
         except (OSError, ValueError) as error:
-            self.status.setText(str(error))
+            self.set_status(str(error))
             return
         self.capture.setText("Stop input")
         self.matrix_button.setEnabled(False)
         self.devices.setEnabled(False)
         self.refresh.setEnabled(False)
-        self.status.setText("Live output-key matches · Manual layer selection (base fallback)")
+        self.set_status("Live output-key matches · Manual layer selection (base fallback)")
 
     def stop_capture(self, message: str):
         if self.raw is not None:
@@ -180,7 +315,7 @@ class Preview(QWidget):
             self.matrix_button.setEnabled(len(self.keymap.keys) == 46)
         self.state.clear()
         self.update_highlights()
-        self.status.setText(message)
+        self.set_status(message)
 
     def toggle_matrix(self):
         if self.matrix is not None:
@@ -188,13 +323,13 @@ class Preview(QWidget):
             return
         device = self.devices.currentData()
         if device is None or "VID_55D4&PID_0461" not in device.path.upper():
-            self.status.setText("Select the W-CORNE receiver (55D4:0461) first.")
+            self.set_status("Select the W-CORNE receiver (55D4:0461) first.")
             return
         matrix = VialMatrix(set(self.buttons))
         try:
             matrix.open()
         except (OSError, ValueError, ImportError) as error:
-            self.status.setText(str(error))
+            self.set_status(str(error))
             return
         self.matrix = matrix
         self.inference.reset(self.layer.currentIndex())
@@ -220,6 +355,8 @@ class Preview(QWidget):
             pressed = self.matrix.poll()
         except (OSError, ValueError) as error:
             self.stop_matrix(str(error))
+            if self.tray is not None:
+                self.tray.showMessage("Corne Live", self.status.text(), QSystemTrayIcon.MessageIcon.Warning)
             return
         layers = self.inference.observe(pressed, monotonic())
         if layers != self.inferred_layers:
@@ -231,7 +368,7 @@ class Preview(QWidget):
         else:
             text = "Physical keys · Release all keys to start layer inference"
         if self.status.text() != text:
-            self.status.setText(text)
+            self.set_status(text)
 
     def stop_matrix(self, message: str):
         self.matrix_timer.stop()
@@ -249,7 +386,7 @@ class Preview(QWidget):
         self.state.clear()
         self.render_labels()
         self.update_highlights()
-        self.status.setText(message)
+        self.set_status(message)
 
     def nativeEvent(self, event_type, message):
         if getattr(self, "raw", None) is not None and self.raw.selected is not None:
@@ -273,8 +410,12 @@ class Preview(QWidget):
             self.inference.reset(self.layer.currentIndex())
         if self.raw is not None:
             self.raw.stop()
+        if self.tray is not None:
+            self.tray.hide()
         self.state.clear()
         super().closeEvent(event)
+        # Tool windows do not always trigger Qt's last-window-close shutdown.
+        QApplication.instance().quit()
 
     def set_paused(self, paused: bool):
         self.pause.setText("Resume preview" if paused else "Pause preview")
@@ -289,17 +430,51 @@ class Preview(QWidget):
             self.devices.setEnabled(not paused)
             self.refresh.setEnabled(not paused)
             self.matrix_button.setEnabled(not paused and len(self.keymap.keys) == 46)
+        if self.tray is not None:
+            self.tray_pause.setText("Resume" if paused else "Pause")
         if not paused:
-            self.status.setText("Manual layer selection · Input stopped")
+            self.set_status("Manual layer selection · Input stopped")
+            if not self.options.configure:
+                self.start_requested_mode()
 
 
-def run(path: Path | None = None):
+def run(path: Path | None = None, options: Options | None = None, *, parent_token: Path | None = None):
     app = QApplication([])
+    options = options if options is not None else Options()
     try:
         keymap = load_vial(path) if path is not None else None
+        if options.mode == "matrix" and keymap is None:
+            raise ValueError("Matrix mode requires a local Vial export.")
+        if not options.configure and not QSystemTrayIcon.isSystemTrayAvailable():
+            raise ValueError("A system tray is required for the compact overlay. Use --configure to show controls.")
+        preview = Preview(keymap, options)
     except (OSError, ValueError) as error:
-        QMessageBox.critical(None, "Could not open Vial export", str(error))
+        QMessageBox.critical(None, "Could not start Corne Live", str(error))
         return 1
-    preview = Preview(keymap)
+    if not options.configure:
+        preview.place_overlay()
     preview.show()
-    return app.exec()
+    interrupted = False
+
+    def request_interrupt(signum, frame):
+        nonlocal interrupted
+        interrupted = True
+
+    def check_shutdown():
+        if interrupted or (parent_token is not None and not parent_token.exists()):
+            preview.close()
+            app.exit(130)
+
+    # Give Python periodic execution time while Qt owns the event loop, and
+    # observe WSL launcher shutdown even if Windows receives no console signal.
+    previous_handler = signal.signal(signal.SIGINT, request_interrupt)
+    shutdown_timer = QTimer(app)
+    shutdown_timer.setInterval(100)
+    shutdown_timer.timeout.connect(check_shutdown)
+    shutdown_timer.start()
+    QTimer.singleShot(0, preview.start_requested_mode)
+    try:
+        return app.exec()
+    finally:
+        shutdown_timer.stop()
+        signal.signal(signal.SIGINT, previous_handler)

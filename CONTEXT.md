@@ -65,3 +65,43 @@ Voyager Ghost receives explicit active-layer and physical key events from ZSA's 
 ## Current status
 
 A PySide6 preview renders a synthetic 42-key layout, with manual layer selection, mouse-driven highlighting, adjustable opacity, pause and exit. Transparency resolution for the sample layers uses base-layer fallback. The application uses the existing Python 3.14 environment and uv. The verified 46-key matrix geometry is used when a local .vil file is supplied, with all layers selectable manually. Unknown numeric keycodes have hexadecimal labels, and original assignments are available in keycap tooltips. The demo can still run without a private export. The Windows Raw Input adapter enumerates attached keyboard interfaces, registers keyboard events only after explicit device selection, filters incoming headers by device handle, and reads matching keyboard reports. The overlay holds only current scan codes, maps supported output usages to uniquely matching assignments in the manually selected layer, and clears state on stop, pause, layer change and device removal. Reconnection requires selecting the device again. The native Windows preview and enumeration have been tested through Windows Python from WSL. The W-CORNE identity, physical key highlighting, and estimated layer switching are owner-validated. Direct firmware layer state and focus behavior still require verification.
+
+## Compact overlay
+
+The default window is a frameless, translucent, click-through keyboard-only overlay with a small manual or estimated layer label. Startup arguments specify size, mode, opacity, position, device and initial layer. Key size is an integer percentage (50–100) of the original configuration preview. The default `--size=50` is half-size and `--size=100` restores the original dimensions. A tray menu provides pause, resume, starting-layer resynchronization and exit. Tray Exit explicitly ends the Qt event loop; Ctrl+C also exits, including from WSL via a parent-lifetime token watched by the Windows child. `--configure` retains the full interactive setup window. Updating a keymap in Vial requires a refreshed local export and application restart.
+
+## Command-line arguments
+
+Run from the repository root in Windows PowerShell or WSL. Live input uses native Windows Python. When invoked from WSL, `main.py` delegates to Windows `uv.exe`, translates file paths, forwards arguments, and uses the separate `%LOCALAPPDATA%/CorneLive/venv` environment. Both Windows and WSL need uv installed for WSL invocation; native Windows clones need only Windows uv.
+
+```sh
+uv run main.py [keymaps/layout.vil] [options]
+```
+
+| Argument | Accepted values | Default | Purpose |
+| --- | --- | --- | --- |
+| `keymap.vil` | Path to a local Vial export | Synthetic demo | Load the keyboard assignments |
+| `--mode` | `preview`, `input`, `matrix` | `preview` | Static preview, Windows output-key detection, or physical matrix detection with estimated layer switching |
+| `--device` | Keyboard number or USB `VID:PID` | `55D4:0461` in matrix mode | Select the receiver; required for input mode |
+| `--size` | Integer `50`–`100` | `50` | Percentage of original key dimensions (29–58 pixels per key unit) |
+| `--opacity` | `0.1`–`1.0` | `0.85` | Set overall window opacity |
+| `--position` | `top-left`, `top-center`, `top-right`, `center`, `bottom-left`, `bottom-center`, `bottom-right` | `bottom-center` | Anchor the overlay on the screen |
+| `--layer` | Valid layer number in the keymap | `0` | Choose the manual or initial inferred layer |
+| `--interactive` | Flag | Off | Allow mouse interaction with the overlay |
+| `--configure` | Flag | Off | Open the full configuration window at the original size |
+| `--list-keyboards` | Flag | Off | List Windows keyboard interfaces and exit |
+| `--help`, `-h` | Flag | Off | Show all arguments and exit |
+
+Examples:
+
+```sh
+uv run main.py
+uv run main.py keymaps/layout.vil --mode matrix
+uv run main.py keymaps/layout.vil --mode matrix --size=100 --opacity=0.7 --position=bottom-right
+uv run main.py keymaps/layout.vil --mode input --device=55D4:0461 --layer=2
+uv run main.py keymaps/layout.vil --configure
+uv run main.py --list-keyboards
+uv run main.py --help
+```
+
+Matrix mode requires a local Vial export and one connected W-CORNE receiver. Close Vial before starting matrix polling. After changing Vial assignments, export the updated `.vil` file into `keymaps/` and restart Corne Live using that file.

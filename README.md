@@ -10,27 +10,40 @@ A Windows desktop overlay for a 46-key wireless Corne split keyboard configured 
 - Offline operation without administrator privileges or keystroke storage.
 - Standalone Windows executable.
 
-## Run the preview
+## Run Corne Live
 
-Install [uv](https://docs.astral.sh/uv/) and run these commands from the repository root:
+Install [uv](https://docs.astral.sh/uv/) on Windows and run from the repository root in PowerShell or WSL:
 
 ```sh
 uv sync
-uv run main.py
-uv run main.py path/to/layout.vil
-uv run pytest
+uv run main.py keymaps/layout.vil --mode matrix
+uv run main.py keymaps/layout.vil --mode matrix --size=100
 ```
 
-Run without a path for the synthetic 42-key demo, or supply a local Vial export to display the verified 46-key geometry. Select a layer, hold a keycap with the mouse to highlight it, and adjust the window opacity. Pause and Exit are available in the window. On Windows, select your receiver from the keyboard list and click **Start input**. To identify it, compare the list before and after unplugging the receiver, using **Refresh keyboards**. Type in any normal application while the preview is visible. Recognized outputs with a unique assignment in the manually selected layer will highlight. **Stop input**, **Pause preview**, and **Exit** clear the held-key state. Re-select the receiver after a disconnect.
+The default frameless overlay uses `--size=50`, half the size of the original preview. Use any whole-number percentage from 50 to 100. Its keycaps and estimated layer indicator float above other windows, with click-through enabled. The Corne Live tray icon provides Pause/Resume, starting-layer resynchronization, and Exit. Choose Exit or press Ctrl+C in the launching terminal to close the application and return to the command prompt. Export an updated `.vil` file into `keymaps/` and restart the application after changing assignments in Vial. The file stays local. On a fresh clone, create `keymaps/` and place your own Vial export there.
 
-Windows Raw Input supplies keyboard output reports. Tap-dance, macros, layer-only actions, and duplicate assignments may be unavailable or ambiguous. The selected layer remains manual. Input is processed locally with no text or event history retained. WSL/Linux can run the interactive demo; live input requires native Windows Python.
+| Argument | Purpose |
+| --- | --- |
+| `--mode matrix` | Physical switch highlighting and estimated layer switching for W-CORNE |
+| `--mode input --device 55D4:0461` | Match ordinary keyboard outputs to the selected layer |
+| `--size=75` | Use 75% of the original key dimensions (50–100, default 50) |
+| `--opacity=0.7` | Adjust the overlay's opacity (0.1–1.0) |
+| `--position=bottom-right` | Move the overlay to a screen anchor (default `bottom-center`) |
+| `--layer=2` | Set the manual or starting layer |
+| `--interactive` | Allow mouse interaction |
+| `--configure` | Open the complete configuration window |
+| `--list-keyboards` | List keyboard interfaces and exit |
 
-### Experimental matrix mode
+Run `uv run main.py --help` for all options, or run without a file for the synthetic demo. A WSL invocation automatically delegates to Windows `uv.exe` using a separate Windows environment under `%LOCALAPPDATA%/CorneLive/venv`. Install uv on both Windows and WSL for this workflow. Native Windows clones use the regular `uv run` command directly. Use `--configure` in Linux environments without a system tray. Run `uv run pytest` for the tests.
 
-For the W-CORNE receiver (55D4:0461), Vial Matrix Tester can detect physical layer-switching keys. With the owner's approval, unlock the matrix through Vial if required, close Vial to avoid concurrent HID queries, select the receiver and click **Start matrix**. Choose the starting layer before beginning. Physical keys highlight directly and the displayed layer is an estimate derived from momentary, layer-tap and toggle assignments. Complex actions and missed transitions can cause divergence; select the current starting layer again to resynchronize. Stop matrix mode before relocking in Vial. The app sends only read-only status and matrix commands.
+### Matrix mode
+
+For the W-CORNE receiver (55D4:0461), unlock the matrix through Vial if required and close Vial to avoid concurrent HID queries. Start the overlay with `--mode matrix` and the current local export. The app sends read-only status and matrix commands. Layer state is an estimate derived from momentary, layer-tap and toggle assignments. Complex actions and missed transitions can cause divergence. Select the actual current starting layer in the tray menu to resynchronize, and stop the overlay before relocking in Vial.
+
+Windows Raw Input is the fallback. It recognizes uniquely matching output keycodes on the manually selected layer. Tap-dance, macros, layer-only actions and duplicate assignments may be unavailable or ambiguous. Input stays local with no text or event history retained.
 
 ## Status
 
-The desktop preview supports local Vial exports, manual layer selection and opt-in Windows Raw Input highlighting. The target device is an unbranded 46-key Corne with a 2.4 GHz USB receiver and Vial. Firmware and receiver capabilities remain unverified. No firmware changes have been made.
+Corne Live supports local Vial exports, owner-validated physical matrix highlighting and estimated layer switching, and opt-in Windows Raw Input highlighting. Direct firmware layer-state telemetry remains unverified. No firmware changes have been made.
 
 See [AGENTS.md](AGENTS.md) for development instructions and [CONTEXT.md](CONTEXT.md) for project background, architecture and roadmap.

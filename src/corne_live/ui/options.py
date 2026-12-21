@@ -1,0 +1,20 @@
+from dataclasses import dataclass
+
+
+POSITIONS = ("top-left", "top-center", "top-right", "center", "bottom-left", "bottom-center", "bottom-right")
+
+
+@dataclass(frozen=True)
+class Options:
+    configure: bool = False
+    size: int = 50
+    opacity: float = 0.85
+    position: str = "bottom-center"
+    layer: int = 0
+    mode: str = "preview"
+    device: str | None = None
+    interactive: bool = False
+
+    @property
+    def key_unit(self) -> int:
+        return 58 if self.configure else round(58 * self.size / 100)
