@@ -21,7 +21,7 @@ def test_config_loads_local_path_and_all_overlay_defaults(tmp_path):
     assert values["opacity"] == 0.65
     assert values["fade_after"] == 5.5
     assert values["fade_duration"] == 600
-    assert values["interactive"] is True
+    assert "interactive" not in values
     assert values["light_show"] is True
     assert values["font_size"] == 70
     assert values["typing_opacity"] == 0.4
@@ -56,7 +56,6 @@ def test_cli_overrides_config_and_can_disable_it(tmp_path, monkeypatch):
     assert captured["font_size"] == 90
     assert captured["typing_opacity"] == 0.4
     assert captured["typing_delay"] == 2.0
-    assert captured["interactive"] is False
     monkeypatch.setattr(sys, "argv", [str(script), "--no-config"])
     assert main() == 0
     assert captured["keymap"] is None

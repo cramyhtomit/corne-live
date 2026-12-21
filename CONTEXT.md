@@ -86,11 +86,11 @@ The latest owner-environment check detected five Windows keyboard interfaces and
 
 ### Compact overlay and controls
 
-The default window is frameless, translucent, always on top and click-through, with a small layer indicator that identifies manual or estimated state. Key size ranges from 50–100 percent of the original dimensions. The overlay can be anchored to a selected monitor and screen position. Select `--configure` for the full interactive setup window, including manual layer selection, device controls, an opacity slider and pause.
+The compact overlay is frameless, translucent, always on top and click-through, with a small layer indicator that identifies manual or estimated state. Key size ranges from 50–100 percent of the original dimensions. The overlay can be anchored to a selected monitor and screen position. Select `--configure` for the full interactive setup window, including manual layer selection, device controls, an opacity slider and pause.
 
-With `interactive = true` or `--interactive`, left-clicking the compact keyboard overlay cycles through connected monitors in display enumeration order, retaining the configured anchor. A single-monitor setup stays in place. The window retains its non-activating flags during monitor movement. Actual Windows multi-monitor and focus behavior remain to be verified.
+The compact overlay always passes mouse clicks through to the underlying application. Legacy `interactive` configuration and command-line flags are accepted and ignored.
 
-The compact overlay also cycles monitors on two short taps of `monitor_switch_key` (default `KC_LALT`). Each tap must be released within 250 ms, with at most 400 ms between releases and no other key held or pressed between taps. Matrix mode recognizes direct basic key assignments on the estimated active layer, while input mode recognizes matching output scan codes. The shortcut works independently of mouse interaction and uses only the selected device's existing capture. Empty disables it. Windows and receiver behavior still require hardware verification.
+The compact overlay cycles monitors on two short taps of `monitor_switch_key` (default `KC_LALT`). Each tap must be released within 250 ms, with at most 400 ms between releases and no other key held or pressed between taps. Matrix mode recognizes direct basic key assignments on the estimated active layer, while input mode recognizes matching output scan codes. Monitor movement retains the configured anchor and non-activating window flags. The shortcut uses only the selected device's existing capture. Empty disables it. Windows and receiver behavior still require hardware verification.
 
 The tray provides pause, resume, starting-layer resynchronization, Light Show and exit. Tray Exit ends the Qt event loop. Ctrl+C also exits, including from WSL via the parent-lifetime token watched by the Windows child.
 
@@ -116,7 +116,7 @@ Both dimming and idle fade use `fade_duration` (default 250 milliseconds). Set `
 
 ## Configuration file
 
-`config.toml` in the repository root contains all persistent launch defaults. Create it from `config.example.toml` on a fresh clone. Edit the file and run `uv run main.py`; paths in the config are relative to its directory. The local file stays out of Git. All command-line arguments override the corresponding file values, including `--no-interactive`, `--no-configure` and `--no-light-show`. An empty `keymap` uses the synthetic demo, an empty `device` selects the default W-CORNE in matrix mode, and `monitor = 0` selects the primary monitor. `config.example.toml` documents all supported settings, including `font_size`, `light_show`, `typing_opacity`, `typing_delay`, `fade_after` and `fade_duration`. WSL resolves configuration before forwarding launch options to native Windows, preventing duplicate configuration loading.
+`config.toml` in the repository root contains all persistent launch defaults. Create it from `config.example.toml` on a fresh clone. Edit the file and run `uv run main.py`; paths in the config are relative to its directory. The local file stays out of Git. All command-line arguments override the corresponding file values, including `--no-configure` and `--no-light-show`. An empty `keymap` uses the synthetic demo, an empty `device` selects the default W-CORNE in matrix mode, and `monitor = 0` selects the primary monitor. `config.example.toml` documents all supported settings, including `font_size`, `light_show`, `typing_opacity`, `typing_delay`, `fade_after` and `fade_duration`. WSL resolves configuration before forwarding launch options to native Windows, preventing duplicate configuration loading.
 
 ## Command-line arguments
 
@@ -139,7 +139,6 @@ uv run main.py [keymaps/layout.vil] [options]
 | `--monitor-switch-key` | Basic keycode or empty | `KC_LALT` | Double-tap to cycle monitors during live capture |
 | `--list-monitors` | Flag | Off | List connected monitors and exit |
 | `--layer` | Valid layer number in the keymap | `0` | Choose the manual or initial inferred layer |
-| `--interactive`, `--no-interactive` | Flag | Off | Enable or disable click-to-cycle monitor switching |
 | `--configure`, `--no-configure` | Flag | Off | Open or disable the full configuration window |
 | `--fade-after` | Nonnegative seconds | `3.0` | Idle delay before fading (0 disables both opacity transitions) |
 | `--fade-duration` | Nonnegative milliseconds | `250` | Duration of fade animation |

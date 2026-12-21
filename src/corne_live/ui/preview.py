@@ -112,8 +112,6 @@ class Preview(QWidget):
             button.setProperty("keycap", True)
             button.setGeometry(padding + round(key.x * unit), padding + round(key.y * unit), unit - max(2, unit // 12), unit - max(2, unit // 12))
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            if not self.options.configure and self.options.interactive:
-                button.clicked.connect(self.next_monitor)
             glow = QGraphicsDropShadowEffect(button)
             glow.setOffset(0, 0)
             glow.setBlurRadius(max(8, unit // 2))
@@ -149,10 +147,9 @@ class Preview(QWidget):
 
     def make_overlay(self, root, unit: int):
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool |
-                            Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus)
+                            Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus |
+                            Qt.WindowType.WindowTransparentForInput)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        if not self.options.interactive:
-            self.setWindowFlag(Qt.WindowType.WindowTransparentForInput)
         for child in self.findChildren(QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly):
             if child is not self.board:
                 child.hide()
@@ -238,14 +235,6 @@ class Preview(QWidget):
         current = self.screen()
         index = screens.index(current) if current in screens else -1
         self.move_overlay(screens[(index + 1) % len(screens)])
-
-    def mouseReleaseEvent(self, event):
-        if (not self.options.configure and self.options.interactive
-                and event.button() == Qt.MouseButton.LeftButton):
-            self.next_monitor()
-            event.accept()
-            return
-        super().mouseReleaseEvent(event)
 
     def move_overlay(self, display):
         screen = display.availableGeometry()

@@ -39,7 +39,9 @@ def load_defaults(path: Path | None = None) -> dict:
             raise ValueError(f"Unknown configuration setting: {name}")
         if type(value) not in CONFIG_TYPES[name]:
             raise ValueError(f"Invalid value type for configuration setting: {name}")
-        defaults[name] = value
+        # Accept the retired click-to-switch setting in existing config files.
+        if name != "interactive":
+            defaults[name] = value
     if "keymap" in settings:
         defaults["keymap"] = (path.parent / settings["keymap"]).resolve() if settings["keymap"] else None
     if "device" in settings:

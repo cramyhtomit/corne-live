@@ -20,9 +20,8 @@ Corne Live is built for a 46-key wireless Corne configured with Vial, using the 
 - Color-code modifiers, layer switches, navigation, editing, media, numbers and symbols.
 - Switch to a rainbow Light Show with visible legends, or use the standard action colors.
 - Customize keyboard size, label size, opacity, monitor, screen position and idle fading.
-- Enable `interactive = true` to cycle through connected monitors by clicking the keyboard overlay, keeping the configured screen position.
 - Double-tap Left Alt on the selected keyboard to cycle monitors during live capture. Set `monitor_switch_key` to another basic keycode or an empty string to disable it.
-- Keep the overlay click-through by default, with pause, resume, layer resynchronization and exit available in the Windows system tray.
+- Keep the compact overlay click-through, with pause, resume, layer resynchronization and exit available in the Windows system tray.
 - Preview a built-in 42-key demo without connecting a keyboard or importing private data.
 
 ## Compatibility and status
@@ -163,7 +162,6 @@ Command-line options override the corresponding TOML defaults for one launch.
 | `monitor` | `--monitor` | `0` | 0 for primary in TOML, otherwise a display number |
 | `monitor_switch_key` | `--monitor-switch-key` | `"KC_LALT"` | Double-tap a basic keycode to cycle displays during live capture; empty disables |
 | `layer` | `--layer` | `0` | Valid layer in the loaded keymap |
-| `interactive` | `--interactive` / `--no-interactive` | `false` | Enable click-to-cycle monitor switching |
 | `configure` | `--configure` / `--no-configure` | `false` | Open the full setup window |
 | `fade_after` | `--fade-after` | `3.0` | Idle seconds, 0 disables fading |
 | `fade_duration` | `--fade-duration` | `250` | Animation duration in milliseconds |

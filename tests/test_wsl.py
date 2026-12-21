@@ -7,7 +7,7 @@ from corne_live import wsl
 def launcher_args():
     return Namespace(keymap=PurePosixPath("keymaps/my layout.vil"), mode="matrix", size=100,
                      opacity=0.65, position="bottom-right", layer=2, device=None,
-                     list_keyboards=False, list_monitors=False, monitor=2, interactive=False, configure=False,
+                     list_keyboards=False, list_monitors=False, monitor=2, configure=False,
                      fade_after=3.0, fade_duration=250, light_show=True, font_size=75, typing_opacity=0.4, typing_delay=2.0,
                      monitor_switch_key="KC_LALT")
 

@@ -14,7 +14,6 @@ class Options:
     layer: int = 0
     mode: str = "preview"
     device: str | None = None
-    interactive: bool = False
     fade_after: float = 3.0
     fade_duration: int = 250
     typing_opacity: float = 0.2

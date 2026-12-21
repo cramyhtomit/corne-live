@@ -51,7 +51,7 @@ def launch_windows(args: Namespace, script: Path) -> int:
         if args.monitor is not None:
             command.extend(["--monitor", str(args.monitor)])
         for enabled, flag in ((args.list_keyboards, "--list-keyboards"), (args.list_monitors, "--list-monitors"),
-                              (args.interactive, "--interactive"), (args.configure, "--configure"),
+                              (args.configure, "--configure"),
                               (args.light_show, "--light-show")):
             if enabled:
                 command.append(flag)

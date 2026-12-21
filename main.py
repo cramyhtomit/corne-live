@@ -23,7 +23,7 @@ def main():
     parser.add_argument("--list-monitors", action="store_true", default=False, help="List display numbers and exit")
     parser.add_argument("--position", choices=POSITIONS)
     parser.add_argument("--layer", type=int, help="Manual or initial inferred layer")
-    parser.add_argument("--interactive", action=argparse.BooleanOptionalAction, help="Click the overlay to cycle through monitors")
+    parser.add_argument("--interactive", action=argparse.BooleanOptionalAction, help=argparse.SUPPRESS)
     parser.add_argument("--configure", action=argparse.BooleanOptionalAction, help="Open the full configuration window")
     parser.add_argument("--fade-after", type=float, help="Idle seconds before fade (0 disables it)")
     parser.add_argument("--fade-duration", type=int, help="Fade animation duration in milliseconds")
@@ -98,7 +98,7 @@ def main():
         configure=args.configure, size=args.size, opacity=args.opacity, font_size=args.font_size,
         position=args.position, monitor=args.monitor, layer=args.layer, mode=args.mode,
         monitor_switch_key=args.monitor_switch_key,
-        device=args.device, interactive=args.interactive,
+        device=args.device,
         fade_after=args.fade_after, fade_duration=args.fade_duration, light_show=args.light_show,
         typing_opacity=args.typing_opacity, typing_delay=args.typing_delay,
     ), parent_token=args.parent_token)
