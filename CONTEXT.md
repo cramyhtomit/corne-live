@@ -114,6 +114,8 @@ The compact overlay in live input and matrix modes uses a typing session that st
 
 Both dimming and idle fade use `fade_duration` (default 250 milliseconds). Set `typing_delay = 0` to disable the typing cooldown, or `fade_after = 0` to disable both automatic opacity transitions. Pausing or stopping live capture restores the normal opacity.
 
+The terminal reports startup, capture lifecycle and errors, monitor switches, shutdown, and a status line every five seconds with capture mode, Qt window visibility, current opacity and monitor number. This distinguishes a running but transparent overlay from stopped capture. Status lines contain no key assignments, matrix positions or typed text. Windows compositor visibility and the intermittent visibility reported by the owner still require hardware verification.
+
 ## Configuration file
 
 `config.toml` in the repository root contains all persistent launch defaults. Create it from `config.example.toml` on a fresh clone. Edit the file and run `uv run main.py`; paths in the config are relative to its directory. The local file stays out of Git. All command-line arguments override the corresponding file values, including `--no-configure` and `--no-light-show`. An empty `keymap` uses the synthetic demo, an empty `device` selects the default W-CORNE in matrix mode, and `monitor = 0` selects the primary monitor. `config.example.toml` documents all supported settings, including `font_size`, `light_show`, `typing_opacity`, `typing_delay`, `fade_after` and `fade_duration`. WSL resolves configuration before forwarding launch options to native Windows, preventing duplicate configuration loading.

@@ -1,4 +1,5 @@
 from pathlib import Path
+import logging
 import sys
 import signal
 from time import monotonic
@@ -20,6 +21,8 @@ from corne_live.keymap.vial import load_vial
 from corne_live.ui.options import Options
 from corne_live.ui.idle_fade import IdleFade
 from corne_live.ui.key_colors import key_color, key_style, spectrum_color
+
+logger = logging.getLogger(__name__)
 
 
 class Preview(QWidget):
@@ -228,13 +231,39 @@ class Preview(QWidget):
         self.windowHandle().setScreen(display)
         self.move_overlay(display)
 
+    def log_status(self):
+        if self.pause.isChecked():
+            capture = "paused"
+        elif self.matrix is not None:
+            capture = "matrix active"
+        elif self.raw is not None and self.raw.selected is not None:
+            capture = "raw input active"
+        elif self.options.mode == "preview":
+            capture = "preview"
+        else:
+            capture = "offline"
+        opacity = self.windowOpacity()
+        if not self.isVisible() or self.isMinimized():
+            visibility = "hidden"
+        elif opacity == 0:
+            visibility = "transparent"
+        else:
+            visibility = "visible"
+        screens = QApplication.screens()
+        screen = self.screen()
+        monitor = screens.index(screen) + 1 if screen in screens else "unknown"
+        logger.info("Running | %s | overlay %s | opacity %.0f%% | monitor %s",
+                    capture, visibility, opacity * 100, monitor)
+
     def next_monitor(self):
         screens = QApplication.screens()
         if len(screens) < 2:
             return
         current = self.screen()
         index = screens.index(current) if current in screens else -1
-        self.move_overlay(screens[(index + 1) % len(screens)])
+        next_index = (index + 1) % len(screens)
+        self.move_overlay(screens[next_index])
+        logger.info("Overlay moved to monitor %s", next_index + 1)
 
     def move_overlay(self, display):
         screen = display.availableGeometry()
@@ -255,6 +284,7 @@ class Preview(QWidget):
             return
         if self.raw is None:
             self.set_status("Live input requires native Windows Python.")
+            logger.warning("%s", self.status.text())
             return
         selector = self.options.device or "55D4:0461"
         self.refresh_devices()
@@ -268,6 +298,7 @@ class Preview(QWidget):
                 matches.append(index)
         if len(matches) != 1:
             self.set_status("Requested keyboard could not be uniquely identified. Use --list-devices.")
+            logger.warning("%s", self.status.text())
             if self.tray is not None:
                 self.tray.showMessage("Corne Live", self.status.text(), QSystemTrayIcon.MessageIcon.Warning)
             return
@@ -349,16 +380,20 @@ class Preview(QWidget):
             self.raw.start(device, int(self.winId()))
         except (OSError, ValueError) as error:
             self.set_status(str(error))
+            logger.warning("Could not start raw input: %s", error)
             return
         self.capture.setText("Stop input")
         self.matrix_button.setEnabled(False)
         self.devices.setEnabled(False)
         self.refresh.setEnabled(False)
         self.set_status("Live output-key matches · Manual layer selection (base fallback)")
+        logger.info("Raw input capture started")
         if self.idle_fade is not None:
             self.idle_fade.start()
 
     def stop_capture(self, message: str):
+        if self.raw is not None and self.raw.selected is not None:
+            logger.info("%s", message)
         self.monitor_tap.reset()
         if self.idle_fade is not None:
             self.idle_fade.stop()
@@ -385,6 +420,7 @@ class Preview(QWidget):
             matrix.open()
         except (OSError, ValueError, ImportError) as error:
             self.set_status(str(error))
+            logger.warning("Could not start matrix capture: %s", error)
             return
         self.matrix = matrix
         self.inference.reset(self.layer.currentIndex())
@@ -398,6 +434,7 @@ class Preview(QWidget):
         self.next_unlock_check = monotonic() + 0.5
         self.render_labels()
         self.matrix_timer.start()
+        logger.info("Matrix capture started")
         if self.idle_fade is not None:
             self.idle_fade.start()
 
@@ -411,6 +448,7 @@ class Preview(QWidget):
                 self.next_unlock_check = now + 0.5
             pressed = self.matrix.poll()
         except (OSError, ValueError) as error:
+            logger.warning("Matrix capture failed: %s", error)
             self.stop_matrix(str(error))
             if self.tray is not None:
                 self.tray.showMessage("Corne Live", self.status.text(), QSystemTrayIcon.MessageIcon.Warning)
@@ -444,6 +482,7 @@ class Preview(QWidget):
         if self.matrix is not None:
             self.matrix.close()
             self.matrix = None
+            logger.info("Matrix capture stopped")
         self.inference.reset(self.layer.currentIndex())
         self.inferred_layers = None
         self.matrix_button.setText("Start matrix")
@@ -495,6 +534,7 @@ class Preview(QWidget):
         QApplication.instance().quit()
 
     def set_paused(self, paused: bool):
+        logger.info("Capture %s", "paused" if paused else "resumed")
         self.pause.setText("Resume preview" if paused else "Pause preview")
         self.board.setEnabled(not paused)
         self.layer.setEnabled(not paused)
@@ -516,6 +556,8 @@ class Preview(QWidget):
 
 
 def run(path: Path | None = None, options: Options | None = None, *, parent_token: Path | None = None):
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [Corne Live] %(message)s",
+                        datefmt="%H:%M:%S")
     app = QApplication([])
     options = options if options is not None else Options()
     try:
@@ -528,11 +570,14 @@ def run(path: Path | None = None, options: Options | None = None, *, parent_toke
             raise ValueError("A system tray is required for the compact overlay. Use --configure to show controls.")
         preview = Preview(keymap, options)
     except (OSError, ValueError) as error:
+        logger.error("Could not start Corne Live: %s", error)
         QMessageBox.critical(None, "Could not start Corne Live", str(error))
         return 1
     if not options.configure:
         preview.place_overlay()
     preview.show()
+    logger.info("Started | mode %s | idle fade %.2fs | typing opacity %.0f%%",
+                options.mode, options.fade_after, options.typing_opacity * 100)
     interrupted = False
 
     def request_interrupt(signum, frame):
@@ -551,9 +596,19 @@ def run(path: Path | None = None, options: Options | None = None, *, parent_toke
     shutdown_timer.setInterval(100)
     shutdown_timer.timeout.connect(check_shutdown)
     shutdown_timer.start()
-    QTimer.singleShot(0, preview.start_requested_mode)
+    def start_capture():
+        preview.start_requested_mode()
+        preview.log_status()
+
+    status_timer = QTimer(app)
+    status_timer.setInterval(5000)
+    status_timer.timeout.connect(preview.log_status)
+    status_timer.start()
+    QTimer.singleShot(0, start_capture)
     try:
         return app.exec()
     finally:
+        status_timer.stop()
         shutdown_timer.stop()
         signal.signal(signal.SIGINT, previous_handler)
+        logger.info("Stopped")

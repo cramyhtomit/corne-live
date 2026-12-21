@@ -184,6 +184,8 @@ The configuration window uses full-size keycaps and includes manual layer select
 
 ## Troubleshooting
 
+The terminal prints the current capture status, window visibility, opacity and monitor every five seconds, along with capture errors and monitor changes. An opacity of 0% means the overlay has faded completely. If Qt reports a visible overlay with nonzero opacity while it is missing on screen, check whether another window is covering it.
+
 | Symptom | What to check |
 | --- | --- |
 | Overlay is missing after typing stops | Idle fading may be active. Press a key, or set `fade_after = 0`. |
