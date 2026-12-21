@@ -21,6 +21,7 @@ class Options:
     typing_delay: float = 1.5
     light_show: bool = False
     font_size: int = 80
+    monitor_switch_key: str = "KC_LALT"
 
     @property
     def key_unit(self) -> int:

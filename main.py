@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 
 from corne_live.config import load_defaults
+from corne_live.state.double_tap import shortcut_code
 from corne_live.ui.options import Options, POSITIONS
 from corne_live.wsl import is_wsl, launch_windows
 
@@ -18,10 +19,11 @@ def main():
     parser.add_argument("--font-size", type=int, help="Key label size as a percentage, 50–100 (default 80)")
     parser.add_argument("--opacity", type=float, help="Window opacity from 0.1 to 1.0")
     parser.add_argument("--monitor", type=int, help="Display number (default primary display)")
+    parser.add_argument("--monitor-switch-key", help="Double-tap keycode to cycle monitors (default KC_LALT; empty disables)")
     parser.add_argument("--list-monitors", action="store_true", default=False, help="List display numbers and exit")
     parser.add_argument("--position", choices=POSITIONS)
     parser.add_argument("--layer", type=int, help="Manual or initial inferred layer")
-    parser.add_argument("--interactive", action=argparse.BooleanOptionalAction, help="Allow mouse interaction with the overlay")
+    parser.add_argument("--interactive", action=argparse.BooleanOptionalAction, help="Click the overlay to cycle through monitors")
     parser.add_argument("--configure", action=argparse.BooleanOptionalAction, help="Open the full configuration window")
     parser.add_argument("--fade-after", type=float, help="Idle seconds before fade (0 disables it)")
     parser.add_argument("--fade-duration", type=int, help="Fade animation duration in milliseconds")
@@ -61,6 +63,10 @@ def main():
         parser.error("--font-size must be between 50 and 100.")
     if args.monitor is not None and args.monitor < 1:
         parser.error("--monitor must be a positive display number.")
+    try:
+        shortcut_code(args.monitor_switch_key)
+    except ValueError as error:
+        parser.error(str(error))
     if is_wsl():
         return launch_windows(args, Path(__file__).resolve())
     if args.list_monitors:
@@ -91,6 +97,7 @@ def main():
     return run(args.keymap, Options(
         configure=args.configure, size=args.size, opacity=args.opacity, font_size=args.font_size,
         position=args.position, monitor=args.monitor, layer=args.layer, mode=args.mode,
+        monitor_switch_key=args.monitor_switch_key,
         device=args.device, interactive=args.interactive,
         fade_after=args.fade_after, fade_duration=args.fade_duration, light_show=args.light_show,
         typing_opacity=args.typing_opacity, typing_delay=args.typing_delay,

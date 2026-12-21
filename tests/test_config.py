@@ -16,6 +16,7 @@ def test_config_loads_local_path_and_all_overlay_defaults(tmp_path):
     assert values["keymap"] == tmp_path / "keymaps" / "test.vil"
     assert values["mode"] == "matrix"
     assert values["monitor"] == 2
+    assert values["monitor_switch_key"] == "KC_LALT"
     assert values["size"] == 75
     assert values["opacity"] == 0.65
     assert values["fade_after"] == 5.5

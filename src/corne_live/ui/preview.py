@@ -10,7 +10,8 @@ from PySide6.QtWidgets import (
     QSlider, QVBoxLayout, QWidget, QMessageBox, QSystemTrayIcon, QMenu, QGraphicsDropShadowEffect,
 )
 
-from corne_live.state.keypress import PressState
+from corne_live.state.keypress import PressState, SCAN_CODES, output_codes
+from corne_live.state.double_tap import DoubleTap, shortcut_code
 from corne_live.state.layers import LayerInference
 from corne_live.devices.vial_matrix import VialMatrix
 from corne_live.keymap.fixture import synthetic_keymap
@@ -25,6 +26,8 @@ class Preview(QWidget):
     def __init__(self, keymap: Keymap | None = None, options: Options | None = None):
         super().__init__()
         self.options = options if options is not None else Options(configure=True)
+        self.monitor_switch_code = shortcut_code(self.options.monitor_switch_key)
+        self.monitor_tap = DoubleTap()
         self.tray = None
         self.badge = None
         self.light_show = self.options.light_show
@@ -109,6 +112,8 @@ class Preview(QWidget):
             button.setProperty("keycap", True)
             button.setGeometry(padding + round(key.x * unit), padding + round(key.y * unit), unit - max(2, unit // 12), unit - max(2, unit // 12))
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            if not self.options.configure and self.options.interactive:
+                button.clicked.connect(self.next_monitor)
             glow = QGraphicsDropShadowEffect(button)
             glow.setOffset(0, 0)
             glow.setBlurRadius(max(8, unit // 2))
@@ -224,6 +229,25 @@ class Preview(QWidget):
         display = app.primaryScreen() if self.options.monitor is None else app.screens()[self.options.monitor - 1]
         self.winId()
         self.windowHandle().setScreen(display)
+        self.move_overlay(display)
+
+    def next_monitor(self):
+        screens = QApplication.screens()
+        if len(screens) < 2:
+            return
+        current = self.screen()
+        index = screens.index(current) if current in screens else -1
+        self.move_overlay(screens[(index + 1) % len(screens)])
+
+    def mouseReleaseEvent(self, event):
+        if (not self.options.configure and self.options.interactive
+                and event.button() == Qt.MouseButton.LeftButton):
+            self.next_monitor()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def move_overlay(self, display):
         screen = display.availableGeometry()
         margin = 16
         horizontal = self.options.position.split("-")[-1]
@@ -268,6 +292,7 @@ class Preview(QWidget):
             self.tray.showMessage("Corne Live", self.status.text(), QSystemTrayIcon.MessageIcon.Warning)
 
     def update_labels(self, layer: int):
+        self.monitor_tap.reset()
         self.state.layer = layer
         self.state.clear()
         if self.idle_fade is not None:
@@ -345,6 +370,7 @@ class Preview(QWidget):
             self.idle_fade.start()
 
     def stop_capture(self, message: str):
+        self.monitor_tap.reset()
         if self.idle_fade is not None:
             self.idle_fade.stop()
         if self.raw is not None:
@@ -402,6 +428,13 @@ class Preview(QWidget):
             return
         if self.idle_fade is not None and pressed != self.inference.pressed:
             self.idle_fade.activity(held=bool(pressed))
+        if self.monitor_switch_code and not self.options.configure and self.inference.ready:
+            matches = False
+            if len(pressed) == 1:
+                assignment = self.keymap.resolve(next(iter(pressed)), self.inference.active_layers(now))
+                matches = assignment.startswith("KC_") and self.monitor_switch_code in output_codes(assignment)
+            if self.monitor_tap.observe(pressed, matches, now):
+                self.next_monitor()
         layers = self.inference.observe(pressed, monotonic())
         if layers != self.inferred_layers:
             self.inferred_layers = layers
@@ -415,6 +448,7 @@ class Preview(QWidget):
             self.set_status(text)
 
     def stop_matrix(self, message: str):
+        self.monitor_tap.reset()
         if self.idle_fade is not None:
             self.idle_fade.stop()
         self.matrix_timer.stop()
@@ -443,6 +477,10 @@ class Preview(QWidget):
                 event = self.raw.read(msg.lParam)
                 if event is not None:
                     self.state.event(*event)
+                    if self.monitor_switch_code and not self.options.configure:
+                        matches = SCAN_CODES.get(event[0]) == self.monitor_switch_code
+                        if self.monitor_tap.observe(self.state.held, matches, monotonic()):
+                            self.next_monitor()
                     if self.idle_fade is not None:
                         self.idle_fade.activity(held=bool(self.state.held))
                     self.update_highlights()

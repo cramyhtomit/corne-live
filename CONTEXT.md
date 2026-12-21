@@ -32,6 +32,7 @@ The owner wants a Windows equivalent of the idea of a keyboard overlay: a graphi
 | `devices/windows.py` | Enumerate Windows keyboard interfaces and capture reports from the selected device |
 | `devices/vial_matrix.py` | Query W-CORNE unlock status and physical switch state through verified read-only HID commands |
 | `state/keypress.py`, `state/layers.py` | Match output codes to positions and estimate active layers from physical switch transitions |
+| `state/double_tap.py` | Detect short, isolated double-tap shortcuts from selected-device reports |
 | `ui/preview.py`, `ui/key_colors.py` | Render split-key geometry, labels, colors, highlights, configuration controls and the tray |
 | `ui/idle_fade.py` | Manage normal opacity, typing cooldown and idle fade without hiding the input window |
 | `wsl.py` | Translate paths and forward resolved arguments to a native Windows uv environment |
@@ -87,6 +88,10 @@ The latest owner-environment check detected five Windows keyboard interfaces and
 
 The default window is frameless, translucent, always on top and click-through, with a small layer indicator that identifies manual or estimated state. Key size ranges from 50–100 percent of the original dimensions. The overlay can be anchored to a selected monitor and screen position. Select `--configure` for the full interactive setup window, including manual layer selection, device controls, an opacity slider and pause.
 
+With `interactive = true` or `--interactive`, left-clicking the compact keyboard overlay cycles through connected monitors in display enumeration order, retaining the configured anchor. A single-monitor setup stays in place. The window retains its non-activating flags during monitor movement. Actual Windows multi-monitor and focus behavior remain to be verified.
+
+The compact overlay also cycles monitors on two short taps of `monitor_switch_key` (default `KC_LALT`). Each tap must be released within 250 ms, with at most 400 ms between releases and no other key held or pressed between taps. Matrix mode recognizes direct basic key assignments on the estimated active layer, while input mode recognizes matching output scan codes. The shortcut works independently of mouse interaction and uses only the selected device's existing capture. Empty disables it. Windows and receiver behavior still require hardware verification.
+
 The tray provides pause, resume, starting-layer resynchronization, Light Show and exit. Tray Exit ends the Qt event loop. Ctrl+C also exits, including from WSL via the parent-lifetime token watched by the Windows child.
 
 ### Colors and typography
@@ -131,9 +136,10 @@ uv run main.py [keymaps/layout.vil] [options]
 | `--opacity` | `0.1`–`1.0` | `0.85` | Set overall window opacity |
 | `--position` | `top-left`, `top-center`, `top-right`, `center`, `bottom-left`, `bottom-center`, `bottom-right` | `bottom-center` | Anchor the overlay on the screen |
 | `--monitor` | Display number from `--list-monitors` | Primary display | Choose the monitor for the overlay |
+| `--monitor-switch-key` | Basic keycode or empty | `KC_LALT` | Double-tap to cycle monitors during live capture |
 | `--list-monitors` | Flag | Off | List connected monitors and exit |
 | `--layer` | Valid layer number in the keymap | `0` | Choose the manual or initial inferred layer |
-| `--interactive`, `--no-interactive` | Flag | Off | Allow or disable mouse interaction with the overlay |
+| `--interactive`, `--no-interactive` | Flag | Off | Enable or disable click-to-cycle monitor switching |
 | `--configure`, `--no-configure` | Flag | Off | Open or disable the full configuration window |
 | `--fade-after` | Nonnegative seconds | `3.0` | Idle delay before fading (0 disables both opacity transitions) |
 | `--fade-duration` | Nonnegative milliseconds | `250` | Duration of fade animation |
@@ -168,7 +174,7 @@ Matrix mode requires a local Vial export and one connected W-CORNE receiver. Clo
 - Owner-validated on the W-CORNE receiver: physical key highlighting, estimated layer switching, and ordinary Windows keypress highlighting.
 - Native Windows preview and device discovery have been verified from WSL, including the new `--list-devices` command.
 - Synthetic offscreen previews verified semantic colors, Light Show, bold readable labels, font scaling, highlighting, layer changes and the manual layer indicator. The README includes screenshots rendered from the synthetic keymap.
-- The automated suite currently passes 25 tests covering Vial parsing, geometry, layer inference, output matching, Raw Input, matrix decoding, configuration/CLI precedence, Windows forwarding, idle fade and typing cooldown/reset.
+- The automated suite currently passes 32 tests covering Vial parsing, geometry, layer inference, output matching, Raw Input, matrix decoding, configuration/CLI precedence, Windows forwarding, idle fade, typing cooldown/reset and double-tap detection.
 - Direct firmware layer state, additional receiver variants, and the newest UI and dynamic opacity behavior on actual Windows hardware still need further verification.
 
 [README.md](README.md) provides public installation, compatibility, feature, configuration and troubleshooting instructions. [CONTRIBUTING.md](CONTRIBUTING.md) explains development and safe hardware reporting. [AGENTS.md](AGENTS.md) defines project constraints. A project license is pending owner selection. Local Vial exports and `config.toml` stay ignored by Git, and screenshots use synthetic layouts.

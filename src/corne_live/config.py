@@ -14,6 +14,7 @@ CONFIG_TYPES = {
     "size": (int,),
     "opacity": (float, int),
     "monitor": (int,),
+    "monitor_switch_key": (str,),
     "position": (str,),
     "layer": (int,),
     "interactive": (bool,),
