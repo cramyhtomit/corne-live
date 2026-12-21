@@ -12,4 +12,6 @@ interactive = false         # true allows mouse interaction
 configure = false           # true opens the configuration window
 fade_after = 3.0             # idle seconds; 0 disables fading
 fade_duration = 250          # fade animation duration in milliseconds
+typing_opacity = 0.20       # opacity during continuous typing
+typing_delay = 1.5          # seconds before dimming; 0 disables cooldown
 light_show = false          # true displays a color spectrum

@@ -29,7 +29,10 @@ class Preview(QWidget):
         self.badge = None
         self.light_show = self.options.light_show
         self.key_glows = {}
-        self.idle_fade = None if self.options.configure else IdleFade(self, self.options.opacity, self.options.fade_after, self.options.fade_duration)
+        self.idle_fade = None if self.options.configure else IdleFade(
+            self, self.options.opacity, self.options.fade_after, self.options.fade_duration,
+            typing_opacity=self.options.typing_opacity, typing_delay=self.options.typing_delay,
+        )
         self.requested_device_path = None
         self.keymap = keymap if keymap is not None else synthetic_keymap()
         if not 0 <= self.options.layer < len(self.keymap.layers):
@@ -251,7 +254,7 @@ class Preview(QWidget):
             elif selector == str(index) or device.label.upper().endswith(f"USB {selector.upper()}"):
                 matches.append(index)
         if len(matches) != 1:
-            self.set_status("Requested keyboard could not be uniquely identified. Use --list-keyboards.")
+            self.set_status("Requested keyboard could not be uniquely identified. Use --list-devices.")
             if self.tray is not None:
                 self.tray.showMessage("Corne Live", self.status.text(), QSystemTrayIcon.MessageIcon.Warning)
             return

@@ -17,6 +17,8 @@ class Options:
     interactive: bool = False
     fade_after: float = 3.0
     fade_duration: int = 250
+    typing_opacity: float = 0.2
+    typing_delay: float = 1.5
     light_show: bool = False
     font_size: int = 80
 

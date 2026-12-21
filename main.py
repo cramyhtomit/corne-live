@@ -12,7 +12,8 @@ def main():
     parser.add_argument("keymap", type=Path, nargs="?", default=None, help="Local Vial .vil export")
     parser.add_argument("--mode", choices=("preview", "input", "matrix"))
     parser.add_argument("--device", help="Keyboard number or USB VID:PID (matrix defaults to 55D4:0461)")
-    parser.add_argument("--list-keyboards", action="store_true", default=False, help="List Windows keyboard interfaces and exit")
+    parser.add_argument("--list-devices", "--list-keyboards", dest="list_keyboards",
+                        action="store_true", default=False, help="List detected Windows keyboard interfaces and USB IDs, then exit")
     parser.add_argument("--size", type=int, help="Size as a percentage, 50–100 (default 50)")
     parser.add_argument("--font-size", type=int, help="Key label size as a percentage, 50–100 (default 80)")
     parser.add_argument("--opacity", type=float, help="Window opacity from 0.1 to 1.0")
@@ -24,6 +25,8 @@ def main():
     parser.add_argument("--configure", action=argparse.BooleanOptionalAction, help="Open the full configuration window")
     parser.add_argument("--fade-after", type=float, help="Idle seconds before fade (0 disables it)")
     parser.add_argument("--fade-duration", type=int, help="Fade animation duration in milliseconds")
+    parser.add_argument("--typing-opacity", type=float, help="Opacity during sustained typing, 0.1–1.0 (default 0.2)")
+    parser.add_argument("--typing-delay", type=float, help="Seconds of continuous typing before dimming (0 disables cooldown)")
     parser.add_argument("--light-show", action=argparse.BooleanOptionalAction, help="Show a spectrum of colors")
     config_group = parser.add_mutually_exclusive_group()
     config_group.add_argument("--config", type=Path, default=None, help="Alternative TOML defaults file")
@@ -48,6 +51,10 @@ def main():
         parser.error("--fade-after must be a nonnegative number of seconds within the timer range.")
     if not 0 <= args.fade_duration <= 2147483647:
         parser.error("--fade-duration must be a nonnegative number of milliseconds within the timer range.")
+    if not 0.1 <= args.typing_opacity <= 1:
+        parser.error("--typing-opacity must be between 0.1 and 1.0.")
+    if not 0 <= args.typing_delay < float("inf"):
+        parser.error("--typing-delay must be a nonnegative finite number of seconds.")
     if not 50 <= args.size <= 100:
         parser.error("--size must be between 50 and 100.")
     if not 50 <= args.font_size <= 100:
@@ -68,13 +75,16 @@ def main():
         if sys.platform != "win32":
             parser.error("Keyboard discovery requires Windows Python.")
         from corne_live.devices.windows import RawInput
-        for device in RawInput().devices():
+        devices = RawInput().devices()
+        if not devices:
+            print("No Windows keyboard interfaces detected.")
+        for device in devices:
             print(device.label)
         return 0
     if not 0.1 <= args.opacity <= 1:
         parser.error("--opacity must be between 0.1 and 1.0.")
     if args.mode == "input" and not args.device:
-        parser.error("--mode input requires --device (see --list-keyboards).")
+        parser.error("--mode input requires --device (see --list-devices).")
     if args.mode == "matrix" and args.keymap is None:
         parser.error("--mode matrix requires a local Vial export.")
     from corne_live.ui.preview import run
@@ -83,6 +93,7 @@ def main():
         position=args.position, monitor=args.monitor, layer=args.layer, mode=args.mode,
         device=args.device, interactive=args.interactive,
         fade_after=args.fade_after, fade_duration=args.fade_duration, light_show=args.light_show,
+        typing_opacity=args.typing_opacity, typing_delay=args.typing_delay,
     ), parent_token=args.parent_token)
 
 

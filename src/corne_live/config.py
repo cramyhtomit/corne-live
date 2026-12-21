@@ -20,6 +20,8 @@ CONFIG_TYPES = {
     "configure": (bool,),
     "fade_after": (float, int),
     "fade_duration": (int,),
+    "typing_opacity": (float, int),
+    "typing_delay": (float, int),
     "light_show": (bool,),
     "font_size": (int,),
 }

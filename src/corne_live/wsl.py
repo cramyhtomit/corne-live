@@ -42,6 +42,7 @@ def launch_windows(args: Namespace, script: Path) -> int:
             "--position", args.position, "--layer", str(args.layer),
             "--fade-after", str(args.fade_after), "--fade-duration", str(args.fade_duration),
             "--font-size", str(args.font_size),
+            "--typing-opacity", str(args.typing_opacity), "--typing-delay", str(args.typing_delay),
             "--no-config",
         ])
         if args.device is not None:

@@ -11,7 +11,7 @@ from corne_live.ui.options import Options
 def test_config_loads_local_path_and_all_overlay_defaults(tmp_path):
     path = tmp_path / "custom.toml"
     path.write_text('keymap = "keymaps/test.vil"\nmode = "matrix"\nmonitor = 2\nsize = 75\n'
-                    'opacity = 0.65\nfade_after = 5.5\nfade_duration = 600\ninteractive = true\nlight_show = true\nfont_size = 70\n')
+                    'opacity = 0.65\nfade_after = 5.5\nfade_duration = 600\ninteractive = true\nlight_show = true\nfont_size = 70\ntyping_opacity = 0.4\ntyping_delay = 2.0\n')
     values = load_defaults(path)
     assert values["keymap"] == tmp_path / "keymaps" / "test.vil"
     assert values["mode"] == "matrix"
@@ -23,6 +23,8 @@ def test_config_loads_local_path_and_all_overlay_defaults(tmp_path):
     assert values["interactive"] is True
     assert values["light_show"] is True
     assert values["font_size"] == 70
+    assert values["typing_opacity"] == 0.4
+    assert values["typing_delay"] == 2.0
     assert values["layer"] == Options().layer
 
 
@@ -40,7 +42,7 @@ def test_cli_overrides_config_and_can_disable_it(tmp_path, monkeypatch):
     script = Path(__file__).resolve().parents[1] / "main.py"
     main = runpy.run_path(str(script))["main"]
     config = tmp_path / "custom.toml"
-    config.write_text('keymap = "example.vil"\nmode = "matrix"\nsize = 75\ninteractive = true\nfade_after = 7\nfont_size = 70\n')
+    config.write_text('keymap = "example.vil"\nmode = "matrix"\nsize = 75\ninteractive = true\nfade_after = 7\nfont_size = 70\ntyping_opacity = 0.4\ntyping_delay = 2.0\n')
     captured = {}
     monkeypatch.setitem(main.__globals__, "is_wsl", lambda: True)
     monkeypatch.setitem(main.__globals__, "launch_windows", lambda args, script: captured.update(vars(args)) or 0)
@@ -51,6 +53,8 @@ def test_cli_overrides_config_and_can_disable_it(tmp_path, monkeypatch):
     assert captured["size"] == 100
     assert captured["fade_after"] == 0
     assert captured["font_size"] == 90
+    assert captured["typing_opacity"] == 0.4
+    assert captured["typing_delay"] == 2.0
     assert captured["interactive"] is False
     monkeypatch.setattr(sys, "argv", [str(script), "--no-config"])
     assert main() == 0
@@ -59,3 +63,5 @@ def test_cli_overrides_config_and_can_disable_it(tmp_path, monkeypatch):
     assert captured["size"] == 50
     assert captured["fade_after"] == 3.0
     assert captured["font_size"] == 80
+    assert captured["typing_opacity"] == 0.2
+    assert captured["typing_delay"] == 1.5

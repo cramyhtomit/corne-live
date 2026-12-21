@@ -1,3 +1,5 @@
+import pytest
+
 from PySide6.QtCore import QCoreApplication, QObject, Property
 from PySide6.QtTest import QTest
 
@@ -53,4 +55,59 @@ def test_zero_idle_delay_disables_fade():
     fade.start()
     assert not fade.active
     assert not fade.timer.isActive()
+    app.processEvents()
+
+
+def test_continuous_typing_dims_until_idle_then_restores(monkeypatch):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    target = OpacityTarget()
+    now = 0.0
+    monkeypatch.setattr("corne_live.ui.idle_fade.monotonic", lambda: now)
+    fade = IdleFade(target, 0.75, duration=20, typing_opacity=0.2, typing_delay=1.5)
+    fade.timer.setInterval(80)
+    fade.start()
+
+    fade.activity(held=True)
+    assert target.opacity == 0.75
+    fade.activity(held=False)
+    now = 1.0
+    fade.activity(held=True)
+    assert target.opacity == 0.75
+    fade.activity(held=False)
+    now = 1.6
+    fade.activity(held=True)
+    QTest.qWait(80)
+    assert target.opacity == pytest.approx(0.2)
+
+    # Further key events preserve the dimmed typing opacity.
+    fade.activity(held=False)
+    fade.activity(held=True)
+    assert target.opacity == pytest.approx(0.2)
+    QTest.qWait(120)
+    assert target.opacity == pytest.approx(0.2)
+
+    fade.activity(held=False)
+    QTest.qWait(180)
+    assert target.opacity == 0.0
+    now = 5.0
+    fade.activity(held=True)
+    assert target.opacity == 0.75
+    fade.stop()
+    app.processEvents()
+
+
+def test_typing_cooldown_can_be_disabled_and_never_increases_opacity(monkeypatch):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    now = 0.0
+    monkeypatch.setattr("corne_live.ui.idle_fade.monotonic", lambda: now)
+    for opacity, typing_opacity, typing_delay in ((0.75, 0.2, 0), (0.15, 0.4, 1.5)):
+        target = OpacityTarget()
+        fade = IdleFade(target, opacity, duration=0, typing_opacity=typing_opacity,
+                        typing_delay=typing_delay)
+        fade.start()
+        fade.activity(held=True)
+        now += 2
+        fade.activity(held=True)
+        assert target.opacity == opacity
+        fade.stop()
     app.processEvents()

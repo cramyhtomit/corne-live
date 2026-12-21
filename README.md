@@ -115,11 +115,11 @@ Start on the selected layer and release all keys to initialize the estimate. The
 List the available keyboard interfaces to find your keyboard number or USB VID:PID. Then launch with that identifier.
 
 ```powershell
-uv run main.py --list-keyboards
+uv run main.py --list-devices
 uv run main.py keymaps/layout.vil --mode input --device 55D4:0461 --layer 0
 ```
 
-Use the correct identifier from your own list. For devices with duplicate USB identifiers, select their keyboard number or use the configuration window. Raw Input observes output keycodes, so duplicate assignments, layer-only keys and complex actions may be ambiguous or unavailable. Choose the displayed layer manually.
+The listing shows each detected Windows keyboard interface number and USB VID:PID when available. `--list-keyboards` is an equivalent command. Use the correct identifier from your own list. For devices with duplicate USB identifiers, select their keyboard number or use the configuration window. Raw Input observes output keycodes, so duplicate assignments, layer-only keys and complex actions may be ambiguous or unavailable. Choose the displayed layer manually.
 
 ## Appearance and configuration
 
@@ -133,13 +133,16 @@ position = "bottom-center"
 monitor = 0
 fade_after = 3.0
 fade_duration = 250
+typing_opacity = 0.20
+typing_delay = 1.5
 light_show = false
 ```
 
 - **Size** changes the dimensions of the keyboard. `50` is half size and `100` is full size.
 - **Font size** changes the bold key legends independently of the keyboard dimensions. `80` is the default and `100` is the maximum. Long labels shrink further to fit.
 - **Opacity** controls how much of the desktop remains visible through the overlay.
-- **Idle fade** hides the compact overlay after the configured idle delay in live modes. A keypress restores it and held keys keep it visible. Set `fade_after = 0` to disable fading.
+- **Dynamic opacity** starts each typing session at the configured opacity. After 1.5 seconds of continued typing, the next keypress dims the overlay to `typing_opacity` (default 0.20). Subsequent keypresses keep it dimmed. Set `typing_delay = 0` to disable the cooldown.
+- **Idle fade** hides the compact overlay after the configured idle delay in live modes. A new typing session restores the normal opacity. Held keys keep it visible. Set `fade_after = 0` to disable both idle fading and typing cooldown. Both transitions use `fade_duration`.
 - **Light Show** uses a color spectrum across the keyboard. The standard mode uses colors associated with key functions. Both retain key labels and current-key highlighting. Toggle Light Show from the tray or the configuration window.
 
 ### Configuration reference
@@ -161,13 +164,15 @@ Command-line options override the corresponding TOML defaults for one launch.
 | `configure` | `--configure` / `--no-configure` | `false` | Open the full setup window |
 | `fade_after` | `--fade-after` | `3.0` | Idle seconds, 0 disables fading |
 | `fade_duration` | `--fade-duration` | `250` | Animation duration in milliseconds |
+| `typing_opacity` | `--typing-opacity` | `0.20` | 0.1–1.0, capped at the normal opacity |
+| `typing_delay` | `--typing-delay` | `1.5` | Seconds of continued typing before dimming, 0 disables cooldown |
 | `light_show` | `--light-show` / `--no-light-show` | `false` | Enable the color spectrum |
 
 Additional commands are listed below.
 
 ```powershell
 uv run main.py --help
-uv run main.py --list-keyboards
+uv run main.py --list-devices
 uv run main.py --list-monitors
 uv run main.py --no-config
 uv run main.py --config custom.toml
@@ -182,7 +187,7 @@ The configuration window uses full-size keycaps and includes manual layer select
 | --- | --- |
 | Overlay is missing after typing stops | Idle fading may be active. Press a key, or set `fade_after = 0`. |
 | Matrix is locked | Unlock in Vial, close Vial, and relaunch Corne Live. |
-| Receiver cannot be identified | Check the USB connection and run `--list-keyboards`. Matrix mode expects one supported receiver. |
+| Receiver cannot be identified | Check the USB connection and run `--list-devices`. Matrix mode expects one supported receiver. |
 | Layers appear incorrect | Release all keys and select the actual starting layer from the tray. The layer estimate can diverge for complex actions or missed events. |
 | Key labels do not match the keyboard | Export the current layout again from Vial and restart Corne Live. |
 | Input stops after a disconnect | Reconnect the receiver and restart, or refresh and select the device again in `--configure`. |

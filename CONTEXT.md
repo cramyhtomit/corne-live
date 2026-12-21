@@ -23,14 +23,20 @@ The owner wants a Windows equivalent of the idea of a keyboard overlay: a graphi
 - HIDAPI / Raw HID: candidate transport for device-specific communication; the receiver and firmware must expose a compatible protocol.
 - Confirmed state: obtained from a verified runtime source. Inferred state: best-effort estimate. Unknown: insufficient evidence.
 
-## Proposed architecture
+## Architecture
 
-1. Vial keymap import -> validated internal layout/layer model.
-2. Input adapter -> normalized press/release or device-state events.
-3. State resolver -> known pressed positions and active layer set, with explicit confidence.
-4. PySide6 overlay -> split-key rendering, layer indicator, adjustable opacity and size, click-through option and tray controls.
+| Component | Responsibility |
+| --- | --- |
+| `main.py`, `config.py`, `ui/options.py` | Resolve startup configuration, validate supported values and construct overlay options |
+| `keymap/` | Import Vial assignments, validate the physical matrix, resolve transparent keys and provide fallback labels |
+| `devices/windows.py` | Enumerate Windows keyboard interfaces and capture reports from the selected device |
+| `devices/vial_matrix.py` | Query W-CORNE unlock status and physical switch state through verified read-only HID commands |
+| `state/keypress.py`, `state/layers.py` | Match output codes to positions and estimate active layers from physical switch transitions |
+| `ui/preview.py`, `ui/key_colors.py` | Render split-key geometry, labels, colors, highlights, configuration controls and the tray |
+| `ui/idle_fade.py` | Manage normal opacity, typing cooldown and idle fade without hiding the input window |
+| `wsl.py` | Translate paths and forward resolved arguments to a native Windows uv environment |
 
-Proposed language: Python, using typed functions and straightforward modules. Tooling: uv, pytest, PySide6, Windows Raw Input; HIDAPI only if supported. Package using PyInstaller after real Windows testing.
+The project uses Python 3.14+, uv, PySide6, Windows Raw Input, HIDAPI and pytest. Standalone packaging with PyInstaller is planned after further Windows testing.
 
 ## Critical limitation
 
@@ -40,11 +46,10 @@ Never guess the layer and present it as fact. If the receiver exposes no suitabl
 
 ## Roadmap
 
-- Phase 0: collect sanitized layout and identify receiver interfaces without writing to the device.
-- Phase 1: render an original overlay using a synthetic fixture and import the actual 46-key .vil layout locally.
-- Phase 2: opt-in live key highlighting scoped to the selected input device; handle ambiguity and clear state on disconnect.
-- Phase 3: investigate read-only runtime layer/physical key telemetry; implement verified capabilities and honest fallback behavior.
-- Phase 4: test on actual hardware, package the Windows executable and document usage and limitations.
+- Completed initial layout discovery, physical mapping and the synthetic 42-key preview.
+- Implemented local 46-key Vial imports, opt-in Windows Raw Input, read-only W-CORNE matrix polling and estimated layer switching.
+- Implemented the compact overlay, persistent settings, color-coded keycaps, Light Show, adjustable legend size and dynamic opacity.
+- Remaining work includes testing additional layouts and receivers, improving layer inference for complex actions, verifying Windows focus and reconnection behavior, and packaging a standalone Windows executable.
 
 ## Acceptance criteria
 
@@ -64,15 +69,49 @@ Voyager Ghost receives explicit active-layer and physical key events from ZSA's 
 
 ## Current status
 
-A PySide6 preview renders a synthetic 42-key layout, with manual layer selection, mouse-driven highlighting, adjustable opacity, pause and exit. Transparency resolution for the sample layers uses base-layer fallback. The application uses the existing Python 3.14 environment and uv. The verified 46-key matrix geometry is used when a local .vil file is supplied, with all layers selectable manually. Unknown numeric keycodes have hexadecimal labels, and original assignments are available in keycap tooltips. The demo can still run without a private export. The Windows Raw Input adapter enumerates attached keyboard interfaces, registers keyboard events only after explicit device selection, filters incoming headers by device handle, and reads matching keyboard reports. The overlay holds only current scan codes, maps supported output usages to uniquely matching assignments in the manually selected layer, and clears state on stop, pause, layer change and device removal. Reconnection requires selecting the device again. The native Windows preview and enumeration have been tested through Windows Python from WSL. The W-CORNE identity, physical key highlighting, and estimated layer switching are owner-validated. Direct firmware layer state and focus behavior still require verification.
+### Input and keymaps
 
-## Compact overlay
+- The built-in synthetic 42-key layout supports a preview without hardware. The verified 46-key physical geometry is used for local Vial exports, with all imported layers selectable.
+- Raw Input captures events only after explicit device selection and filters incoming reports by device handle. It maps supported output usages to a unique assignment on the manually selected layer.
+- Matrix mode uses the verified W-CORNE receiver with the current export. Physical switch highlights are available, including held layer switches. Active layers are estimated from matrix transitions, tapping term, momentary layer actions and toggles.
+- Unknown numeric keycodes display hexadecimal fallback labels. Transparent keys resolve through known active layers, and keycap tooltips expose resolved assignments.
+- Current pressed state is held in memory and cleared on stop, pause, layer resynchronization and disconnect. Reconnection requires refreshing and selecting the receiver again or restarting the application.
 
-The default window is a frameless, translucent, click-through keyboard-only overlay with a small manual or estimated layer label. Startup arguments specify size, mode, opacity, position, monitor, device and initial layer. In live modes the overlay fades to transparent after three seconds of idle time and restores its configured opacity on the next keypress. Holding a key keeps it visible; the countdown begins again after release. Key size is an integer percentage (50–100) of the original configuration preview. The default `--size=50` is half-size and `--size=100` restores the original dimensions. A tray menu provides pause, resume, starting-layer resynchronization and exit. Tray Exit explicitly ends the Qt event loop; Ctrl+C also exits, including from WSL via a parent-lifetime token watched by the Windows child. `--configure` retains the full interactive setup window. Updating a keymap in Vial requires a refreshed local export and application restart.
+### Device discovery
+
+`uv run main.py --list-devices` lists detected Windows keyboard interfaces, their numbered selectors and USB VID:PID when available. `--list-keyboards` is an equivalent alias. Device listing works through the native Windows launcher when invoked from WSL, ignores local launch defaults and exits without starting live capture. An empty result displays a clear message.
+
+The latest owner-environment check detected five Windows keyboard interfaces and identified the W-CORNE receiver as Keyboard 5 (USB 55D4:0461). Interface numbers depend on the current device enumeration and may change when devices are connected or disconnected. Use the stable USB VID:PID when it uniquely identifies the receiver.
+
+### Compact overlay and controls
+
+The default window is frameless, translucent, always on top and click-through, with a small layer indicator that identifies manual or estimated state. Key size ranges from 50–100 percent of the original dimensions. The overlay can be anchored to a selected monitor and screen position. Select `--configure` for the full interactive setup window, including manual layer selection, device controls, an opacity slider and pause.
+
+The tray provides pause, resume, starting-layer resynchronization, Light Show and exit. Tray Exit ends the Qt event loop. Ctrl+C also exits, including from WSL via the parent-lifetime token watched by the Windows child.
+
+### Colors and typography
+
+Standard mode uses translucent neutral keycaps and distinct colors for recognized modifiers, layer switches, navigation, media, numbers, editing and symbols. Inherited transparent assignments appear dimmer on upper layers. Pressed keys brighten and glow until released.
+
+Light Show switches the keyboard to a position-based rainbow color spectrum while retaining key legends, pressed highlights and the layer confidence indicator. It can be toggled in the tray or configuration window, or enabled at startup through `light_show = true`.
+
+Bold key legends are configurable independently of the overlay size through `font_size` (50–100 percent, default 80). The maximum matches the previous larger label size. Longer assignments shrink to fit their keycaps.
+
+### Dynamic opacity
+
+The compact overlay in live input and matrix modes uses a typing session that starts with the first held key after idle.
+
+1. The first keypress restores the normal `opacity` setting (default 0.85).
+2. As typing continues, the first held-key event at or after `typing_delay` seconds (default 1.5) animates the window to `typing_opacity` (default 0.20). This is capped at the configured normal opacity.
+3. Further typing preserves the lower opacity and does not restart the dimming animation.
+4. Holding a key prevents idle fade. Releasing all keys starts the `fade_after` countdown (default 3.0 seconds).
+5. At the end of the idle countdown the overlay fades to transparent and resets the typing session. The next keypress restores the normal opacity.
+
+Both dimming and idle fade use `fade_duration` (default 250 milliseconds). Set `typing_delay = 0` to disable the typing cooldown, or `fade_after = 0` to disable both automatic opacity transitions. Pausing or stopping live capture restores the normal opacity.
 
 ## Configuration file
 
-`config.toml` in the repository root contains all persistent launch defaults. Create it from `config.example.toml` on a fresh clone. Edit the file and run `uv run main.py`; paths in the config are relative to its directory. The local file stays out of Git. All command-line arguments override the corresponding file values, including `--no-interactive` and `--no-configure`. An empty `keymap` uses the synthetic demo, an empty `device` selects the default W-CORNE in matrix mode, and `monitor = 0` selects the primary monitor. `fade_after` is the idle delay in seconds (0 disables fading) and `fade_duration` is the animation duration in milliseconds. WSL resolves configuration before forwarding launch options to native Windows, preventing duplicate configuration loading.
+`config.toml` in the repository root contains all persistent launch defaults. Create it from `config.example.toml` on a fresh clone. Edit the file and run `uv run main.py`; paths in the config are relative to its directory. The local file stays out of Git. All command-line arguments override the corresponding file values, including `--no-interactive`, `--no-configure` and `--no-light-show`. An empty `keymap` uses the synthetic demo, an empty `device` selects the default W-CORNE in matrix mode, and `monitor = 0` selects the primary monitor. `config.example.toml` documents all supported settings, including `font_size`, `light_show`, `typing_opacity`, `typing_delay`, `fade_after` and `fade_duration`. WSL resolves configuration before forwarding launch options to native Windows, preventing duplicate configuration loading.
 
 ## Command-line arguments
 
@@ -96,24 +135,27 @@ uv run main.py [keymaps/layout.vil] [options]
 | `--layer` | Valid layer number in the keymap | `0` | Choose the manual or initial inferred layer |
 | `--interactive`, `--no-interactive` | Flag | Off | Allow or disable mouse interaction with the overlay |
 | `--configure`, `--no-configure` | Flag | Off | Open or disable the full configuration window |
-| `--fade-after` | Nonnegative seconds | `3.0` | Idle delay before fading (0 disables fading) |
+| `--fade-after` | Nonnegative seconds | `3.0` | Idle delay before fading (0 disables both opacity transitions) |
 | `--fade-duration` | Nonnegative milliseconds | `250` | Duration of fade animation |
+| `--typing-opacity` | 0.1–1.0 | `0.20` | Opacity during continuous typing, capped by normal opacity |
+| `--typing-delay` | Nonnegative seconds | `1.5` | Time before typing cooldown, 0 disables it |
 | `--light-show`, `--no-light-show` | Flag | Off | Enable or disable the color spectrum |
 | `--config` | TOML path | `config.toml` | Use alternate defaults |
 | `--no-config` | Flag | Off | Ignore the local config file |
-| `--list-keyboards` | Flag | Off | List Windows keyboard interfaces and exit |
+| `--list-devices`, `--list-keyboards` | Flag | Off | List detected Windows keyboard interfaces and USB IDs, then exit |
 | `--help`, `-h` | Flag | Off | Show all arguments and exit |
 
-Examples:
+Common launch commands follow.
 
 ```sh
 uv run main.py
 uv run main.py --no-config
 uv run main.py keymaps/layout.vil --mode matrix
-uv run main.py keymaps/layout.vil --mode matrix --size=100 --opacity=0.7 --position=bottom-right
+uv run main.py keymaps/layout.vil --mode matrix --size=100 --font-size=80 --opacity=0.7 --position=bottom-right
+uv run main.py keymaps/layout.vil --mode matrix --typing-opacity=0.15 --typing-delay=1.5
 uv run main.py keymaps/layout.vil --mode input --device=55D4:0461 --layer=2
 uv run main.py keymaps/layout.vil --configure
-uv run main.py --list-keyboards
+uv run main.py --list-devices
 uv run main.py --list-monitors
 uv run main.py keymaps/layout.vil --mode matrix --monitor=2 --position=bottom-center
 uv run main.py --help
@@ -121,6 +163,12 @@ uv run main.py --help
 
 Matrix mode requires a local Vial export and one connected W-CORNE receiver. Close Vial before starting matrix polling. After changing Vial assignments, export the updated `.vil` file into `keymaps/` and restart Corne Live using that file.
 
-## Overlay colors
+## Verification and documentation
 
-The overlay uses translucent neutral keycaps with distinct colors for recognized modifiers, layer actions, navigation, media, numbers, editing actions and symbols. Transparent assignments inherited from lower layers appear dimmer. Live pressed positions brighten and glow in their assigned color. Light show mode uses a position-based color spectrum and retains bold key legends, current-key highlights and the layer confidence indicator. Toggle it in the tray menu or configuration window, or set `light_show = true` in the local configuration (CLI override `--light-show` or `--no-light-show`). Unknown keycodes retain their fallback labels. The `font_size` setting controls bold key legend size independently of overlay size, from 50 to 100 percent of the maximum (default 80). Long labels shrink further if necessary to fit.
+- Owner-validated on the W-CORNE receiver: physical key highlighting, estimated layer switching, and ordinary Windows keypress highlighting.
+- Native Windows preview and device discovery have been verified from WSL, including the new `--list-devices` command.
+- Synthetic offscreen previews verified semantic colors, Light Show, bold readable labels, font scaling, highlighting, layer changes and the manual layer indicator. The README includes screenshots rendered from the synthetic keymap.
+- The automated suite currently passes 25 tests covering Vial parsing, geometry, layer inference, output matching, Raw Input, matrix decoding, configuration/CLI precedence, Windows forwarding, idle fade and typing cooldown/reset.
+- Direct firmware layer state, additional receiver variants, and the newest UI and dynamic opacity behavior on actual Windows hardware still need further verification.
+
+[README.md](README.md) provides public installation, compatibility, feature, configuration and troubleshooting instructions. [CONTRIBUTING.md](CONTRIBUTING.md) explains development and safe hardware reporting. [AGENTS.md](AGENTS.md) defines project constraints. A project license is pending owner selection. Local Vial exports and `config.toml` stay ignored by Git, and screenshots use synthetic layouts.
