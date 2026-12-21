@@ -90,6 +90,8 @@ The compact overlay is frameless, translucent, always on top and click-through, 
 
 The compact overlay always passes mouse clicks through to the underlying application. Legacy `interactive` configuration and command-line flags are accepted and ignored.
 
+During native Windows troubleshooting, the overlay had valid bounds on the primary display and its topmost style was set, but ordinary application windows preceded it in the Windows stacking order. The owner observed the overlay disappearing even while holding a key, particularly when switching frequently between applications such as Outlook. Restoring its native topmost position succeeded without changing the foreground window. The compact overlay now reasserts its topmost position without activation at startup, after monitor movement, on the first keypress after release, when a foreground-window change is detected (checked every 250 milliseconds), and during the periodic status check while its opacity is nonzero. Synthetic Windows tests verified restoration on both connected displays while preserving focus, click-through, window geometry and the existing native window handle, including twelve simulated foreground changes. The owner's live receiver behavior after the change still requires confirmation. See [Windows overlay visibility troubleshooting](docs/overlay-visibility.md) for the incident record and repeatable diagnostic procedure.
+
 The compact overlay cycles monitors on two short taps of `monitor_switch_key` (default `KC_LALT`). Each tap must be released within 250 ms, with at most 400 ms between releases and no other key held or pressed between taps. Matrix mode recognizes direct basic key assignments on the estimated active layer, while input mode recognizes matching output scan codes. Monitor movement retains the configured anchor and non-activating window flags. The shortcut uses only the selected device's existing capture. Empty disables it. Windows and receiver behavior still require hardware verification.
 
 The tray provides pause, resume, starting-layer resynchronization, Light Show and exit. Tray Exit ends the Qt event loop. Ctrl+C also exits, including from WSL via the parent-lifetime token watched by the Windows child.
@@ -114,7 +116,7 @@ The compact overlay in live input and matrix modes uses a typing session that st
 
 Both dimming and idle fade use `fade_duration` (default 250 milliseconds). Set `typing_delay = 0` to disable the typing cooldown, or `fade_after = 0` to disable both automatic opacity transitions. Pausing or stopping live capture restores the normal opacity.
 
-The terminal reports startup, capture lifecycle and errors, monitor switches, shutdown, and a status line every five seconds with capture mode, Qt window visibility, current opacity and monitor number. This distinguishes a running but transparent overlay from stopped capture. Status lines contain no key assignments, matrix positions or typed text. Windows compositor visibility and the intermittent visibility reported by the owner still require hardware verification.
+The terminal reports startup, capture lifecycle and errors, monitor switches, shutdown, and a status line every five seconds with capture mode, Qt window visibility, current opacity and monitor number. The status `shown by Qt` indicates that Qt considers the window shown with nonzero opacity. It does not establish Windows compositor visibility. Status lines contain no key assignments, matrix positions or typed text.
 
 ## Configuration file
 

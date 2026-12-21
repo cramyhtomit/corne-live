@@ -173,6 +173,12 @@ class Preview(QWidget):
         root.insertWidget(0, self.badge, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.set_status(self.status.text())
         self.create_tray()
+        if sys.platform == "win32":
+            self.last_foreground_window = None
+            self.foreground_timer = QTimer(self)
+            self.foreground_timer.setInterval(250)
+            self.foreground_timer.timeout.connect(self.check_foreground_window)
+            self.foreground_timer.start()
 
     def create_tray(self):
         pixmap = QPixmap(32, 32)
@@ -248,12 +254,26 @@ class Preview(QWidget):
         elif opacity == 0:
             visibility = "transparent"
         else:
-            visibility = "visible"
+            visibility = "shown by Qt"
         screens = QApplication.screens()
         screen = self.screen()
         monitor = screens.index(screen) + 1 if screen in screens else "unknown"
         logger.info("Running | %s | overlay %s | opacity %.0f%% | monitor %s",
                     capture, visibility, opacity * 100, monitor)
+
+    def restore_overlay_topmost(self):
+        if (sys.platform == "win32" and not self.options.configure and self.isVisible()
+                and self.windowOpacity() > 0):
+            from corne_live.ui.windows import restore_topmost
+            if not restore_topmost(int(self.winId())):
+                logger.warning("Could not restore overlay window's topmost position")
+
+    def check_foreground_window(self):
+        from corne_live.ui.windows import foreground_window
+        current = foreground_window()
+        if current != self.last_foreground_window:
+            self.last_foreground_window = current
+            self.restore_overlay_topmost()
 
     def next_monitor(self):
         screens = QApplication.screens()
@@ -263,6 +283,7 @@ class Preview(QWidget):
         index = screens.index(current) if current in screens else -1
         next_index = (index + 1) % len(screens)
         self.move_overlay(screens[next_index])
+        self.restore_overlay_topmost()
         logger.info("Overlay moved to monitor %s", next_index + 1)
 
     def move_overlay(self, display):
@@ -455,6 +476,8 @@ class Preview(QWidget):
             return
         if self.idle_fade is not None and pressed != self.inference.pressed:
             self.idle_fade.activity(held=bool(pressed))
+            if pressed and not self.inference.pressed:
+                self.restore_overlay_topmost()
         if self.monitor_switch_code and not self.options.configure and self.inference.ready:
             matches = False
             if len(pressed) == 1:
@@ -504,6 +527,7 @@ class Preview(QWidget):
             if msg.message == WM_INPUT:
                 event = self.raw.read(msg.lParam)
                 if event is not None:
+                    was_idle = not self.state.held
                     self.state.event(*event)
                     if self.monitor_switch_code and not self.options.configure:
                         matches = SCAN_CODES.get(event[0]) == self.monitor_switch_code
@@ -511,6 +535,8 @@ class Preview(QWidget):
                             self.next_monitor()
                     if self.idle_fade is not None:
                         self.idle_fade.activity(held=bool(self.state.held))
+                        if was_idle and self.state.held:
+                            self.restore_overlay_topmost()
                     self.update_highlights()
             elif msg.message == WM_INPUT_DEVICE_CHANGE and msg.wParam == GIDC_REMOVAL and self.raw.removed(msg.lParam):
                 self.stop_capture("Keyboard disconnected · Refresh and select again")
@@ -598,10 +624,12 @@ def run(path: Path | None = None, options: Options | None = None, *, parent_toke
     shutdown_timer.start()
     def start_capture():
         preview.start_requested_mode()
+        preview.restore_overlay_topmost()
         preview.log_status()
 
     status_timer = QTimer(app)
     status_timer.setInterval(5000)
+    status_timer.timeout.connect(preview.restore_overlay_topmost)
     status_timer.timeout.connect(preview.log_status)
     status_timer.start()
     QTimer.singleShot(0, start_capture)

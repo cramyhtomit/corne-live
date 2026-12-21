@@ -184,11 +184,12 @@ The configuration window uses full-size keycaps and includes manual layer select
 
 ## Troubleshooting
 
-The terminal prints the current capture status, window visibility, opacity and monitor every five seconds, along with capture errors and monitor changes. An opacity of 0% means the overlay has faded completely. If Qt reports a visible overlay with nonzero opacity while it is missing on screen, check whether another window is covering it.
+The terminal prints the current capture status, Qt window visibility, opacity and monitor every five seconds, along with capture errors and monitor changes. An opacity of 0% means the overlay has faded completely. The status `shown by Qt` describes the Qt window state. The compact Windows overlay periodically restores its topmost position while visible and also restores it when typing resumes, the monitor changes or the foreground application changes, without activating the overlay.
 
 | Symptom | What to check |
 | --- | --- |
 | Overlay is missing after typing stops | Idle fading may be active. Press a key, or set `fade_after = 0`. |
+| Overlay disappears while typing or switching applications | Restart Corne Live and check the status, opacity and monitor. See [Windows overlay visibility troubleshooting](docs/overlay-visibility.md) for the native stacking-order diagnosis. |
 | Matrix is locked | Unlock in Vial, close Vial, and relaunch Corne Live. |
 | Receiver cannot be identified | Check the USB connection and run `--list-devices`. Matrix mode expects one supported receiver. |
 | Layers appear incorrect | Release all keys and select the actual starting layer from the tray. The layer estimate can diverge for complex actions or missed events. |
