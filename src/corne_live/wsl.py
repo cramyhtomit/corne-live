@@ -40,10 +40,14 @@ def launch_windows(args: Namespace, script: Path) -> int:
         command.extend([
             "--mode", args.mode, "--size", str(args.size), "--opacity", str(args.opacity),
             "--position", args.position, "--layer", str(args.layer),
+            "--fade-after", str(args.fade_after), "--fade-duration", str(args.fade_duration),
+            "--no-config",
         ])
         if args.device is not None:
             command.extend(["--device", args.device])
-        for enabled, flag in ((args.list_keyboards, "--list-keyboards"),
+        if args.monitor is not None:
+            command.extend(["--monitor", str(args.monitor)])
+        for enabled, flag in ((args.list_keyboards, "--list-keyboards"), (args.list_monitors, "--list-monitors"),
                               (args.interactive, "--interactive"), (args.configure, "--configure")):
             if enabled:
                 command.append(flag)

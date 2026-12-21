@@ -16,11 +16,14 @@ Install [uv](https://docs.astral.sh/uv/) on Windows and run from the repository 
 
 ```sh
 uv sync
-uv run main.py keymaps/layout.vil --mode matrix
-uv run main.py keymaps/layout.vil --mode matrix --size=100
+cp config.example.toml config.toml
+uv run main.py
+uv run main.py --size=100
 ```
 
-The default frameless overlay uses `--size=50`, half the size of the original preview. Use any whole-number percentage from 50 to 100. Its keycaps and estimated layer indicator float above other windows, with click-through enabled. The Corne Live tray icon provides Pause/Resume, starting-layer resynchronization, and Exit. Choose Exit or press Ctrl+C in the launching terminal to close the application and return to the command prompt. Export an updated `.vil` file into `keymaps/` and restart the application after changing assignments in Vial. The file stays local. On a fresh clone, create `keymaps/` and place your own Vial export there.
+Edit `config.toml` to choose your local Vial export and startup settings. Command-line arguments override the file for a single run. The sample file starts in preview mode. Set `mode = "matrix"` and `keymap = "keymaps/layout.vil"` for live use. The local `config.toml` is ignored by Git.
+
+The default frameless overlay uses `--size=50`, half the size of the original preview. Use any whole-number percentage from 50 to 100. Its keycaps and estimated layer indicator float above other windows, with click-through enabled. In live modes the overlay fades after `fade_after` seconds without keyboard activity (default 3) and returns to the chosen opacity on the next keypress. Set `fade_after = 0` to disable fading. `fade_duration` controls the animation in milliseconds (default 250). Held keys keep it visible. The Corne Live tray icon provides Pause/Resume, starting-layer resynchronization, and Exit. Choose Exit or press Ctrl+C in the launching terminal to close the application and return to the command prompt. Export an updated `.vil` file into `keymaps/` and restart the application after changing assignments in Vial. The file stays local. On a fresh clone, create `keymaps/` and place your own Vial export there.
 
 | Argument | Purpose |
 | --- | --- |
@@ -29,12 +32,18 @@ The default frameless overlay uses `--size=50`, half the size of the original pr
 | `--size=75` | Use 75% of the original key dimensions (50–100, default 50) |
 | `--opacity=0.7` | Adjust the overlay's opacity (0.1–1.0) |
 | `--position=bottom-right` | Move the overlay to a screen anchor (default `bottom-center`) |
+| `--monitor=2` | Place the overlay on the second display (default primary) |
+| `--list-monitors` | List display numbers and exit |
 | `--layer=2` | Set the manual or starting layer |
 | `--interactive` | Allow mouse interaction |
 | `--configure` | Open the complete configuration window |
 | `--list-keyboards` | List keyboard interfaces and exit |
+| `--fade-after=3` | Idle seconds before fading; 0 disables it |
+| `--fade-duration=250` | Fade animation duration in milliseconds |
+| `--config other.toml` | Use a different defaults file |
+| `--no-config` | Ignore the local defaults file |
 
-Run `uv run main.py --help` for all options, or run without a file for the synthetic demo. A WSL invocation automatically delegates to Windows `uv.exe` using a separate Windows environment under `%LOCALAPPDATA%/CorneLive/venv`. Install uv on both Windows and WSL for this workflow. Native Windows clones use the regular `uv run` command directly. Use `--configure` in Linux environments without a system tray. Run `uv run pytest` for the tests.
+Run `uv run main.py --help` for all options, or run `uv run main.py --no-config` for the synthetic demo. A WSL invocation automatically delegates to Windows `uv.exe` using a separate Windows environment under `%LOCALAPPDATA%/CorneLive/venv`. Install uv on both Windows and WSL for this workflow. Native Windows clones use the regular `uv run` command directly. Use `--configure` in Linux environments without a system tray. Run `uv run pytest` for the tests.
 
 ### Matrix mode
 

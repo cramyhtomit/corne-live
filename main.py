@@ -2,28 +2,64 @@ import argparse
 from pathlib import Path
 import sys
 
+from corne_live.config import load_defaults
 from corne_live.ui.options import Options, POSITIONS
 from corne_live.wsl import is_wsl, launch_windows
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Show a Corne keyboard overlay.")
-    parser.add_argument("keymap", type=Path, nargs="?", help="Local Vial .vil export")
-    parser.add_argument("--mode", choices=("preview", "input", "matrix"), default="preview")
+    parser = argparse.ArgumentParser(description="Show a Corne keyboard overlay.", argument_default=argparse.SUPPRESS)
+    parser.add_argument("keymap", type=Path, nargs="?", default=None, help="Local Vial .vil export")
+    parser.add_argument("--mode", choices=("preview", "input", "matrix"))
     parser.add_argument("--device", help="Keyboard number or USB VID:PID (matrix defaults to 55D4:0461)")
-    parser.add_argument("--list-keyboards", action="store_true", help="List Windows keyboard interfaces and exit")
-    parser.add_argument("--size", type=int, default=50, help="Size as a percentage, 50–100 (default 50)")
-    parser.add_argument("--opacity", type=float, default=0.85, help="Window opacity from 0.1 to 1.0")
-    parser.add_argument("--position", choices=POSITIONS, default="bottom-center")
-    parser.add_argument("--layer", type=int, default=0, help="Manual or initial inferred layer")
-    parser.add_argument("--interactive", action="store_true", help="Allow mouse interaction with the overlay")
-    parser.add_argument("--configure", action="store_true", help="Open the full configuration window")
-    parser.add_argument("--parent-token", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--list-keyboards", action="store_true", default=False, help="List Windows keyboard interfaces and exit")
+    parser.add_argument("--size", type=int, help="Size as a percentage, 50–100 (default 50)")
+    parser.add_argument("--opacity", type=float, help="Window opacity from 0.1 to 1.0")
+    parser.add_argument("--monitor", type=int, help="Display number (default primary display)")
+    parser.add_argument("--list-monitors", action="store_true", default=False, help="List display numbers and exit")
+    parser.add_argument("--position", choices=POSITIONS)
+    parser.add_argument("--layer", type=int, help="Manual or initial inferred layer")
+    parser.add_argument("--interactive", action=argparse.BooleanOptionalAction, help="Allow mouse interaction with the overlay")
+    parser.add_argument("--configure", action=argparse.BooleanOptionalAction, help="Open the full configuration window")
+    parser.add_argument("--fade-after", type=float, help="Idle seconds before fade (0 disables it)")
+    parser.add_argument("--fade-duration", type=int, help="Fade animation duration in milliseconds")
+    config_group = parser.add_mutually_exclusive_group()
+    config_group.add_argument("--config", type=Path, default=None, help="Alternative TOML defaults file")
+    config_group.add_argument("--no-config", action="store_true", default=False, help="Ignore local TOML defaults")
+    parser.add_argument("--parent-token", type=Path, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    config_path = args.config or Path(__file__).resolve().with_name("config.toml")
+    if args.no_config or args.list_keyboards or args.list_monitors or (args.config is None and not config_path.exists()):
+        config_path = None
+    try:
+        defaults = load_defaults(config_path)
+    except (OSError, ValueError) as error:
+        parser.error(f"Configuration: {error}")
+    for name, value in defaults.items():
+        if not hasattr(args, name) or (name == "keymap" and args.keymap is None):
+            setattr(args, name, value)
+    if args.mode not in ("preview", "input", "matrix"):
+        parser.error("--mode must be preview, input or matrix.")
+    if args.position not in POSITIONS:
+        parser.error("--position must be a recognized screen anchor.")
+    if not 0 <= args.fade_after <= 2147483:
+        parser.error("--fade-after must be a nonnegative number of seconds within the timer range.")
+    if not 0 <= args.fade_duration <= 2147483647:
+        parser.error("--fade-duration must be a nonnegative number of milliseconds within the timer range.")
     if not 50 <= args.size <= 100:
         parser.error("--size must be between 50 and 100.")
+    if args.monitor is not None and args.monitor < 1:
+        parser.error("--monitor must be a positive display number.")
     if is_wsl():
         return launch_windows(args, Path(__file__).resolve())
+    if args.list_monitors:
+        from PySide6.QtWidgets import QApplication
+        app = QApplication([])
+        for index, screen in enumerate(app.screens(), start=1):
+            geometry = screen.geometry()
+            primary = " (primary)" if screen == app.primaryScreen() else ""
+            print(f"Monitor {index}: {screen.name()} - {geometry.width()}x{geometry.height()}{primary}")
+        return 0
     if args.list_keyboards:
         if sys.platform != "win32":
             parser.error("Keyboard discovery requires Windows Python.")
@@ -40,8 +76,9 @@ def main():
     from corne_live.ui.preview import run
     return run(args.keymap, Options(
         configure=args.configure, size=args.size, opacity=args.opacity,
-        position=args.position, layer=args.layer, mode=args.mode,
+        position=args.position, monitor=args.monitor, layer=args.layer, mode=args.mode,
         device=args.device, interactive=args.interactive,
+        fade_after=args.fade_after, fade_duration=args.fade_duration,
     ), parent_token=args.parent_token)
 
 

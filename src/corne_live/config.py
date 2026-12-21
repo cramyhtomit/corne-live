@@ -1,0 +1,44 @@
+"""Load local TOML defaults for the command-line launcher."""
+
+from dataclasses import asdict
+from pathlib import Path
+import tomllib
+
+from corne_live.ui.options import Options
+
+
+CONFIG_TYPES = {
+    "keymap": (str,),
+    "mode": (str,),
+    "device": (str, int),
+    "size": (int,),
+    "opacity": (float, int),
+    "monitor": (int,),
+    "position": (str,),
+    "layer": (int,),
+    "interactive": (bool,),
+    "configure": (bool,),
+    "fade_after": (float, int),
+    "fade_duration": (int,),
+}
+
+
+def load_defaults(path: Path | None = None) -> dict:
+    defaults = {**asdict(Options()), "keymap": None}
+    if path is None:
+        return defaults
+    with path.open("rb") as file:
+        settings = tomllib.load(file)
+    for name, value in settings.items():
+        if name not in CONFIG_TYPES:
+            raise ValueError(f"Unknown configuration setting: {name}")
+        if type(value) not in CONFIG_TYPES[name]:
+            raise ValueError(f"Invalid value type for configuration setting: {name}")
+        defaults[name] = value
+    if "keymap" in settings:
+        defaults["keymap"] = (path.parent / settings["keymap"]).resolve() if settings["keymap"] else None
+    if "device" in settings:
+        defaults["device"] = str(settings["device"]) if settings["device"] != "" else None
+    if defaults["monitor"] == 0:
+        defaults["monitor"] = None
+    return defaults

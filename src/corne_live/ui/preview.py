@@ -17,6 +17,7 @@ from corne_live.keymap.fixture import synthetic_keymap
 from corne_live.keymap.model import Keymap
 from corne_live.keymap.vial import load_vial
 from corne_live.ui.options import Options
+from corne_live.ui.idle_fade import IdleFade
 
 
 class Preview(QWidget):
@@ -25,6 +26,7 @@ class Preview(QWidget):
         self.options = options if options is not None else Options(configure=True)
         self.tray = None
         self.badge = None
+        self.idle_fade = None if self.options.configure else IdleFade(self, self.options.opacity, self.options.fade_after, self.options.fade_duration)
         self.requested_device_path = None
         self.keymap = keymap if keymap is not None else synthetic_keymap()
         if not 0 <= self.options.layer < len(self.keymap.layers):
@@ -110,8 +112,8 @@ class Preview(QWidget):
         controls = QHBoxLayout()
         controls.addWidget(QLabel("Opacity"))
         opacity = QSlider(Qt.Orientation.Horizontal)
-        opacity.setRange(35, 100)
-        opacity.setValue(90)
+        opacity.setRange(10, 100)
+        opacity.setValue(round(self.options.opacity * 100))
         opacity.valueChanged.connect(lambda value: self.setWindowOpacity(value / 100))
         controls.addWidget(opacity)
         self.pause = QPushButton("Pause preview")
@@ -207,7 +209,11 @@ class Preview(QWidget):
         self.set_status(self.status.text())
 
     def place_overlay(self):
-        screen = self.screen().availableGeometry()
+        app = QApplication.instance()
+        display = app.primaryScreen() if self.options.monitor is None else app.screens()[self.options.monitor - 1]
+        self.winId()
+        self.windowHandle().setScreen(display)
+        screen = display.availableGeometry()
         margin = 16
         horizontal = self.options.position.split("-")[-1]
         x = {"left": screen.left() + margin, "right": screen.right() - self.width() - margin + 1,
@@ -253,6 +259,8 @@ class Preview(QWidget):
     def update_labels(self, layer: int):
         self.state.layer = layer
         self.state.clear()
+        if self.idle_fade is not None:
+            self.idle_fade.activity(held=False)
         if self.matrix is not None:
             self.inference.reset(layer)
             self.inferred_layers = {0, layer}
@@ -305,8 +313,12 @@ class Preview(QWidget):
         self.devices.setEnabled(False)
         self.refresh.setEnabled(False)
         self.set_status("Live output-key matches · Manual layer selection (base fallback)")
+        if self.idle_fade is not None:
+            self.idle_fade.start()
 
     def stop_capture(self, message: str):
+        if self.idle_fade is not None:
+            self.idle_fade.stop()
         if self.raw is not None:
             self.raw.stop()
             self.capture.setText("Start input")
@@ -343,6 +355,8 @@ class Preview(QWidget):
         self.next_unlock_check = monotonic() + 0.5
         self.render_labels()
         self.matrix_timer.start()
+        if self.idle_fade is not None:
+            self.idle_fade.start()
 
     def poll_matrix(self):
         if self.matrix is None:
@@ -358,6 +372,8 @@ class Preview(QWidget):
             if self.tray is not None:
                 self.tray.showMessage("Corne Live", self.status.text(), QSystemTrayIcon.MessageIcon.Warning)
             return
+        if self.idle_fade is not None and pressed != self.inference.pressed:
+            self.idle_fade.activity(held=bool(pressed))
         layers = self.inference.observe(pressed, monotonic())
         if layers != self.inferred_layers:
             self.inferred_layers = layers
@@ -371,6 +387,8 @@ class Preview(QWidget):
             self.set_status(text)
 
     def stop_matrix(self, message: str):
+        if self.idle_fade is not None:
+            self.idle_fade.stop()
         self.matrix_timer.stop()
         if self.matrix is not None:
             self.matrix.close()
@@ -397,6 +415,8 @@ class Preview(QWidget):
                 event = self.raw.read(msg.lParam)
                 if event is not None:
                     self.state.event(*event)
+                    if self.idle_fade is not None:
+                        self.idle_fade.activity(held=bool(self.state.held))
                     self.update_highlights()
             elif msg.message == WM_INPUT_DEVICE_CHANGE and msg.wParam == GIDC_REMOVAL and self.raw.removed(msg.lParam):
                 self.stop_capture("Keyboard disconnected · Refresh and select again")
@@ -404,6 +424,8 @@ class Preview(QWidget):
         return super().nativeEvent(event_type, message)
 
     def closeEvent(self, event):
+        if self.idle_fade is not None:
+            self.idle_fade.stop()
         self.matrix_timer.stop()
         if self.matrix is not None:
             self.matrix.close()
@@ -443,6 +465,8 @@ def run(path: Path | None = None, options: Options | None = None, *, parent_toke
     options = options if options is not None else Options()
     try:
         keymap = load_vial(path) if path is not None else None
+        if options.monitor is not None and not 1 <= options.monitor <= len(app.screens()):
+            raise ValueError("Invalid monitor number. Use --list-monitors to see available displays.")
         if options.mode == "matrix" and keymap is None:
             raise ValueError("Matrix mode requires a local Vial export.")
         if not options.configure and not QSystemTrayIcon.isSystemTrayAvailable():

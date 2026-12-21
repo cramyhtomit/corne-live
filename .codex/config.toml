@@ -1,0 +1,6 @@
+# Give full autonomy with no approval prompt
+approval_policy = "never"
+sandbox_mode = "danger-full-access"
+
+# Enable live web search (fetches real-time web results instead of cached index)
+web_search = "live"

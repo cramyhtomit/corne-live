@@ -68,7 +68,11 @@ A PySide6 preview renders a synthetic 42-key layout, with manual layer selection
 
 ## Compact overlay
 
-The default window is a frameless, translucent, click-through keyboard-only overlay with a small manual or estimated layer label. Startup arguments specify size, mode, opacity, position, device and initial layer. Key size is an integer percentage (50–100) of the original configuration preview. The default `--size=50` is half-size and `--size=100` restores the original dimensions. A tray menu provides pause, resume, starting-layer resynchronization and exit. Tray Exit explicitly ends the Qt event loop; Ctrl+C also exits, including from WSL via a parent-lifetime token watched by the Windows child. `--configure` retains the full interactive setup window. Updating a keymap in Vial requires a refreshed local export and application restart.
+The default window is a frameless, translucent, click-through keyboard-only overlay with a small manual or estimated layer label. Startup arguments specify size, mode, opacity, position, monitor, device and initial layer. In live modes the overlay fades to transparent after three seconds of idle time and restores its configured opacity on the next keypress. Holding a key keeps it visible; the countdown begins again after release. Key size is an integer percentage (50–100) of the original configuration preview. The default `--size=50` is half-size and `--size=100` restores the original dimensions. A tray menu provides pause, resume, starting-layer resynchronization and exit. Tray Exit explicitly ends the Qt event loop; Ctrl+C also exits, including from WSL via a parent-lifetime token watched by the Windows child. `--configure` retains the full interactive setup window. Updating a keymap in Vial requires a refreshed local export and application restart.
+
+## Configuration file
+
+`config.toml` in the repository root contains all persistent launch defaults. Create it from `config.example.toml` on a fresh clone. Edit the file and run `uv run main.py`; paths in the config are relative to its directory. The local file stays out of Git. All command-line arguments override the corresponding file values, including `--no-interactive` and `--no-configure`. An empty `keymap` uses the synthetic demo, an empty `device` selects the default W-CORNE in matrix mode, and `monitor = 0` selects the primary monitor. `fade_after` is the idle delay in seconds (0 disables fading) and `fade_duration` is the animation duration in milliseconds. WSL resolves configuration before forwarding launch options to native Windows, preventing duplicate configuration loading.
 
 ## Command-line arguments
 
@@ -86,9 +90,15 @@ uv run main.py [keymaps/layout.vil] [options]
 | `--size` | Integer `50`–`100` | `50` | Percentage of original key dimensions (29–58 pixels per key unit) |
 | `--opacity` | `0.1`–`1.0` | `0.85` | Set overall window opacity |
 | `--position` | `top-left`, `top-center`, `top-right`, `center`, `bottom-left`, `bottom-center`, `bottom-right` | `bottom-center` | Anchor the overlay on the screen |
+| `--monitor` | Display number from `--list-monitors` | Primary display | Choose the monitor for the overlay |
+| `--list-monitors` | Flag | Off | List connected monitors and exit |
 | `--layer` | Valid layer number in the keymap | `0` | Choose the manual or initial inferred layer |
-| `--interactive` | Flag | Off | Allow mouse interaction with the overlay |
-| `--configure` | Flag | Off | Open the full configuration window at the original size |
+| `--interactive`, `--no-interactive` | Flag | Off | Allow or disable mouse interaction with the overlay |
+| `--configure`, `--no-configure` | Flag | Off | Open or disable the full configuration window |
+| `--fade-after` | Nonnegative seconds | `3.0` | Idle delay before fading (0 disables fading) |
+| `--fade-duration` | Nonnegative milliseconds | `250` | Duration of fade animation |
+| `--config` | TOML path | `config.toml` | Use alternate defaults |
+| `--no-config` | Flag | Off | Ignore the local config file |
 | `--list-keyboards` | Flag | Off | List Windows keyboard interfaces and exit |
 | `--help`, `-h` | Flag | Off | Show all arguments and exit |
 
@@ -96,11 +106,14 @@ Examples:
 
 ```sh
 uv run main.py
+uv run main.py --no-config
 uv run main.py keymaps/layout.vil --mode matrix
 uv run main.py keymaps/layout.vil --mode matrix --size=100 --opacity=0.7 --position=bottom-right
 uv run main.py keymaps/layout.vil --mode input --device=55D4:0461 --layer=2
 uv run main.py keymaps/layout.vil --configure
 uv run main.py --list-keyboards
+uv run main.py --list-monitors
+uv run main.py keymaps/layout.vil --mode matrix --monitor=2 --position=bottom-center
 uv run main.py --help
 ```
 

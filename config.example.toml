@@ -1,0 +1,13 @@
+# Copy to config.toml and set your own defaults. Paths are relative to this file.
+keymap = ""                 # e.g. "keymaps/layout.vil"
+mode = "preview"            # preview, input, matrix
+device = ""                 # USB VID:PID or keyboard number; auto W-CORNE in matrix mode
+size = 50                   # 50–100 percent
+opacity = 0.85              # 0.1–1.0
+monitor = 0                 # 0 = primary display; otherwise --list-monitors number
+position = "bottom-center"  # see --help for anchors
+layer = 0                   # manual or starting inferred layer
+interactive = false         # true allows mouse interaction
+configure = false           # true opens the configuration window
+fade_after = 3.0             # idle seconds; 0 disables fading
+fade_duration = 250          # fade animation duration in milliseconds

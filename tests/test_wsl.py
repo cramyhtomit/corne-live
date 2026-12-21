@@ -7,7 +7,8 @@ from corne_live import wsl
 def launcher_args():
     return Namespace(keymap=PurePosixPath("keymaps/my layout.vil"), mode="matrix", size=100,
                      opacity=0.65, position="bottom-right", layer=2, device=None,
-                     list_keyboards=False, interactive=False, configure=False)
+                     list_keyboards=False, list_monitors=False, monitor=2, interactive=False, configure=False,
+                     fade_after=3.0, fade_duration=250)
 
 
 def test_windows_launcher_forwards_options_and_uses_separate_environment(monkeypatch):
@@ -30,7 +31,8 @@ def test_windows_launcher_forwards_options_and_uses_separate_environment(monkeyp
     assert captured["command"][:-2] == [
         "uv.exe", "run", "--project", "WINDOWS:/project", "python", "WINDOWS:/project/main.py",
         "WINDOWS:keymaps/my layout.vil", "--mode", "matrix", "--size", "100", "--opacity", "0.65",
-        "--position", "bottom-right", "--layer", "2",
+        "--position", "bottom-right", "--layer", "2", "--fade-after", "3.0", "--fade-duration", "250",
+        "--no-config", "--monitor", "2",
     ]
     assert captured["command"][-2] == "--parent-token"
     assert not captured["token"].exists()
