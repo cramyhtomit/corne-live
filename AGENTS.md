@@ -4,6 +4,10 @@
 
 Build Corne Live, an original Windows visualization overlay for a 42-key wireless Corne configured through Vial. Read CONTEXT.md before making architectural decisions and update it when decisions or hardware findings change.
 
+Use the below project as the reference especially with the UI.
+
+https://www.reddit.com/r/zsaVoyager/comments/1xu9t8f/i_vibecoded_a_seethrough_ghost_overlay_of_my/
+
 ## Constraints
 
 - Target Windows 10/11, normal user privileges and offline use.

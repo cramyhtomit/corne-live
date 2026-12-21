@@ -1,0 +1,1 @@
+"""Desktop preview widgets."""
