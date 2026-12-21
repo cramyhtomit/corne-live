@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QIcon, QPainter, QColor, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton,
-    QSlider, QVBoxLayout, QWidget, QMessageBox, QSystemTrayIcon, QMenu,
+    QSlider, QVBoxLayout, QWidget, QMessageBox, QSystemTrayIcon, QMenu, QGraphicsDropShadowEffect,
 )
 
 from corne_live.state.keypress import PressState
@@ -18,6 +18,7 @@ from corne_live.keymap.model import Keymap
 from corne_live.keymap.vial import load_vial
 from corne_live.ui.options import Options
 from corne_live.ui.idle_fade import IdleFade
+from corne_live.ui.key_colors import key_color, key_style, spectrum_color
 
 
 class Preview(QWidget):
@@ -26,6 +27,8 @@ class Preview(QWidget):
         self.options = options if options is not None else Options(configure=True)
         self.tray = None
         self.badge = None
+        self.light_show = self.options.light_show
+        self.key_glows = {}
         self.idle_fade = None if self.options.configure else IdleFade(self, self.options.opacity, self.options.fade_after, self.options.fade_duration)
         self.requested_device_path = None
         self.keymap = keymap if keymap is not None else synthetic_keymap()
@@ -51,11 +54,6 @@ class Preview(QWidget):
             QPushButton, QComboBox { background: #263740; border: 1px solid #425760;
                 border-radius: 6px; padding: 6px 12px; }
             QPushButton:hover { background: #344c55; }
-            QPushButton[keycap="true"] { padding: 0; background: #202c34;
-                border: 1px solid #48616a; border-bottom: 3px solid #31464f;
-                font-weight: 600; font-size: 12px; }
-            QPushButton[keycap="true"]:pressed, QPushButton[live="true"] { background: #85e2bd; color: #122a23;
-                border-color: #85e2bd; }
             QLabel#status { color: #9ab2b9; }
         """)
         root = QVBoxLayout(self)
@@ -99,14 +97,21 @@ class Preview(QWidget):
         unit = self.options.key_unit
         width = round((max(key.x for key in self.keymap.keys) + 1) * unit)
         height = round((max(key.y for key in self.keymap.keys) + 1) * unit)
-        self.board.setFixedSize(width, height)
+        padding = max(5, unit // 5)
+        self.board.setFixedSize(width + 2 * padding, height + 2 * padding)
         self.board.setStyleSheet("QFrame { background: transparent; }")
         self.buttons = {}
         for key in self.keymap.keys:
             button = QPushButton(self.board)
             button.setProperty("keycap", True)
-            button.setGeometry(round(key.x * unit), round(key.y * unit), unit - max(2, unit // 12), unit - max(2, unit // 12))
+            button.setGeometry(padding + round(key.x * unit), padding + round(key.y * unit), unit - max(2, unit // 12), unit - max(2, unit // 12))
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            glow = QGraphicsDropShadowEffect(button)
+            glow.setOffset(0, 0)
+            glow.setBlurRadius(max(8, unit // 2))
+            glow.setEnabled(False)
+            button.setGraphicsEffect(glow)
+            self.key_glows[key.position] = glow
             self.buttons[key.position] = button
         root.addWidget(self.board)
         controls = QHBoxLayout()
@@ -120,6 +125,11 @@ class Preview(QWidget):
         self.pause.setCheckable(True)
         self.pause.toggled.connect(self.set_paused)
         controls.addWidget(self.pause)
+        light_show = QPushButton("Light show")
+        light_show.setCheckable(True)
+        light_show.setChecked(self.light_show)
+        light_show.toggled.connect(self.set_light_show)
+        controls.addWidget(light_show)
         root.addLayout(controls)
         self.layer.currentIndexChanged.connect(self.update_labels)
         self.layer.setCurrentIndex(self.options.layer)
@@ -143,22 +153,16 @@ class Preview(QWidget):
         font_size = round(7 + (unit - 29) * 5 / 29)
         self.setStyleSheet(f"""
             QWidget {{ background: transparent; color: #eaf9f6; }}
-            QPushButton[keycap="true"] {{ background: rgba(22, 34, 40, 170);
-                border: 1px solid rgba(135, 193, 184, 185);
-                border-radius: {max(2, unit // 9)}px; padding: 0;
-                font-weight: 600; font-size: {font_size}px; }}
-            QPushButton[keycap="true"]:pressed, QPushButton[live="true"] {{
-                background: #85e2bd; border: 1px solid #c7ffeb; color: #122a23; }}
             QMenu {{ background: #1b282e; color: #eaf9f6; border: 1px solid #48616a; }}
             QMenu::item {{ padding: 5px 20px; }}
             QMenu::item:selected {{ background: #36534f; }}
             QLabel {{ color: #eaf9f6; background: rgba(20, 32, 39, 170);
                 border-radius: 3px; font-size: {font_size}px; padding: 1px; }}
         """)
-        self.badge = QLabel(self.board)
+        self.badge = QLabel()
         self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        badge_width = round(2.25 * unit)
-        self.badge.setGeometry((self.board.width() - badge_width) // 2, 0, badge_width, max(15, unit // 2))
+        self.badge.setFixedWidth(round(2.8 * unit))
+        root.insertWidget(0, self.badge, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.set_status(self.status.text())
         self.create_tray()
 
@@ -180,6 +184,10 @@ class Preview(QWidget):
         resync = menu.addMenu("Starting layer")
         for index in range(len(self.keymap.layers)):
             resync.addAction(f"Layer {index}", lambda checked=False, index=index: self.resync_layer(index))
+        light_show = menu.addAction("Light show")
+        light_show.setCheckable(True)
+        light_show.setChecked(self.light_show)
+        light_show.toggled.connect(self.set_light_show)
         menu.addSeparator()
         menu.addAction("Exit", self.close)
         self.tray.setContextMenu(menu)
@@ -266,15 +274,31 @@ class Preview(QWidget):
             self.inferred_layers = {0, layer}
         self.render_labels()
         self.update_highlights()
+        self.set_status(self.status.text())
+
+    def set_light_show(self, enabled: bool):
+        self.light_show = enabled
+        self.render_labels()
 
     def render_labels(self):
         layer = self.layer.currentIndex()
-        for position, button in self.buttons.items():
-            button.setText(self.keymap.label(position, layer, self.inferred_layers))
-            if self.inferred_layers is None:
-                button.setToolTip(self.keymap.layers[layer][position])
-            else:
-                button.setToolTip(self.keymap.resolve(position, self.inferred_layers))
+        active_layers = self.inferred_layers if self.inferred_layers is not None else {0, layer}
+        top_layer = max(active_layers)
+        unit = self.options.key_unit
+        width = max(key.x for key in self.keymap.keys)
+        for key in self.keymap.keys:
+            position = key.position
+            button = self.buttons[position]
+            code = self.keymap.resolve(position, active_layers)
+            inherited = top_layer != 0 and self.keymap.layers[top_layer].get(position) in {"KC_TRNS", "KC_TRANSPARENT"}
+            color = spectrum_color(key.x, key.y, width) if self.light_show else key_color(code)
+            label = self.keymap.label(position, layer, active_layers)
+            button.setText(label)
+            button.setToolTip(code)
+            button.setStyleSheet(key_style(color, unit, label, font_percent=self.options.font_size,
+                                           inherited=inherited,
+                                           light_show=self.light_show, disabled=code == "KC_NO"))
+            self.key_glows[position].setColor(color)
 
     def update_highlights(self):
         highlights = self.inference.pressed if self.matrix is not None else self.state.highlights()
@@ -285,6 +309,7 @@ class Preview(QWidget):
                 button.style().unpolish(button)
                 button.style().polish(button)
                 button.update()
+                self.key_glows[position].setEnabled(active)
 
     def refresh_devices(self):
         self.devices.clear()

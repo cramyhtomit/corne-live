@@ -14,6 +14,7 @@ def main():
     parser.add_argument("--device", help="Keyboard number or USB VID:PID (matrix defaults to 55D4:0461)")
     parser.add_argument("--list-keyboards", action="store_true", default=False, help="List Windows keyboard interfaces and exit")
     parser.add_argument("--size", type=int, help="Size as a percentage, 50–100 (default 50)")
+    parser.add_argument("--font-size", type=int, help="Key label size as a percentage, 50–100 (default 80)")
     parser.add_argument("--opacity", type=float, help="Window opacity from 0.1 to 1.0")
     parser.add_argument("--monitor", type=int, help="Display number (default primary display)")
     parser.add_argument("--list-monitors", action="store_true", default=False, help="List display numbers and exit")
@@ -23,6 +24,7 @@ def main():
     parser.add_argument("--configure", action=argparse.BooleanOptionalAction, help="Open the full configuration window")
     parser.add_argument("--fade-after", type=float, help="Idle seconds before fade (0 disables it)")
     parser.add_argument("--fade-duration", type=int, help="Fade animation duration in milliseconds")
+    parser.add_argument("--light-show", action=argparse.BooleanOptionalAction, help="Show a spectrum of colors")
     config_group = parser.add_mutually_exclusive_group()
     config_group.add_argument("--config", type=Path, default=None, help="Alternative TOML defaults file")
     config_group.add_argument("--no-config", action="store_true", default=False, help="Ignore local TOML defaults")
@@ -48,6 +50,8 @@ def main():
         parser.error("--fade-duration must be a nonnegative number of milliseconds within the timer range.")
     if not 50 <= args.size <= 100:
         parser.error("--size must be between 50 and 100.")
+    if not 50 <= args.font_size <= 100:
+        parser.error("--font-size must be between 50 and 100.")
     if args.monitor is not None and args.monitor < 1:
         parser.error("--monitor must be a positive display number.")
     if is_wsl():
@@ -75,10 +79,10 @@ def main():
         parser.error("--mode matrix requires a local Vial export.")
     from corne_live.ui.preview import run
     return run(args.keymap, Options(
-        configure=args.configure, size=args.size, opacity=args.opacity,
+        configure=args.configure, size=args.size, opacity=args.opacity, font_size=args.font_size,
         position=args.position, monitor=args.monitor, layer=args.layer, mode=args.mode,
         device=args.device, interactive=args.interactive,
-        fade_after=args.fade_after, fade_duration=args.fade_duration,
+        fade_after=args.fade_after, fade_duration=args.fade_duration, light_show=args.light_show,
     ), parent_token=args.parent_token)
 
 

@@ -2,7 +2,7 @@
 
 ## Project mission
 
-Build Corne Live, an original Windows visualization overlay for a 42-key wireless Corne configured through Vial. Read CONTEXT.md before making architectural decisions and update it when decisions or hardware findings change.
+Build Corne Live, an original Windows visualization overlay for a 46-key wireless Corne configured through Vial. Read CONTEXT.md before making architectural decisions and update it when decisions or hardware findings change.
 
 Use the below project as the reference especially with the UI.
 
@@ -19,7 +19,7 @@ https://www.reddit.com/r/zsaVoyager/comments/1xu9t8f/i_vibecoded_a_seethrough_gh
 
 ## Implementation guidelines
 
-- Proposed stack: Python 3.12+, uv, PySide6, Windows Raw Input, HIDAPI where verified, pytest, PyInstaller.
+- Stack: Python 3.14+, uv, PySide6, Windows Raw Input, HIDAPI where verified, pytest. PyInstaller packaging is planned.
 - Separate UI, keymap parsing, device adapters and state logic. Favor simple typed Python, dataclasses and explicit interfaces.
 - Suggested layout: src/corne_live/{ui,keymap,devices,state}, tests/, docs/, pyproject.toml.
 - Parse Vial exports defensively; retain unknown keycodes with fallback labels. Use matrix coordinates as physical identity. Resolve transparent keys through active lower layers where known.
@@ -29,4 +29,4 @@ https://www.reddit.com/r/zsaVoyager/comments/1xu9t8f/i_vibecoded_a_seethrough_gh
 
 ## Next task
 
-Obtain a sanitized .vil export and Vial screenshot from the owner. Inspect the format and layout, then implement an independent preview with a synthetic 42-key fixture. Investigate receiver capabilities separately before attempting live layer synchronization.
+Continue Windows hardware and focus testing, improve layer inference where verified, and prepare standalone Windows packaging. Preserve the synthetic 42-key preview and the verified 46-key Vial geometry. See CONTEXT.md for current status.

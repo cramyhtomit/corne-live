@@ -8,7 +8,7 @@ def launcher_args():
     return Namespace(keymap=PurePosixPath("keymaps/my layout.vil"), mode="matrix", size=100,
                      opacity=0.65, position="bottom-right", layer=2, device=None,
                      list_keyboards=False, list_monitors=False, monitor=2, interactive=False, configure=False,
-                     fade_after=3.0, fade_duration=250)
+                     fade_after=3.0, fade_duration=250, light_show=True, font_size=75)
 
 
 def test_windows_launcher_forwards_options_and_uses_separate_environment(monkeypatch):
@@ -32,7 +32,7 @@ def test_windows_launcher_forwards_options_and_uses_separate_environment(monkeyp
         "uv.exe", "run", "--project", "WINDOWS:/project", "python", "WINDOWS:/project/main.py",
         "WINDOWS:keymaps/my layout.vil", "--mode", "matrix", "--size", "100", "--opacity", "0.65",
         "--position", "bottom-right", "--layer", "2", "--fade-after", "3.0", "--fade-duration", "250",
-        "--no-config", "--monitor", "2",
+        "--font-size", "75", "--no-config", "--monitor", "2", "--light-show",
     ]
     assert captured["command"][-2] == "--parent-token"
     assert not captured["token"].exists()

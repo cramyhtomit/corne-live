@@ -3,6 +3,7 @@ keymap = ""                 # e.g. "keymaps/layout.vil"
 mode = "preview"            # preview, input, matrix
 device = ""                 # USB VID:PID or keyboard number; auto W-CORNE in matrix mode
 size = 50                   # 50–100 percent
+font_size = 80              # 50–100% of maximum key label size
 opacity = 0.85              # 0.1–1.0
 monitor = 0                 # 0 = primary display; otherwise --list-monitors number
 position = "bottom-center"  # see --help for anchors
@@ -11,3 +12,4 @@ interactive = false         # true allows mouse interaction
 configure = false           # true opens the configuration window
 fade_after = 3.0             # idle seconds; 0 disables fading
 fade_duration = 250          # fade animation duration in milliseconds
+light_show = false          # true displays a color spectrum

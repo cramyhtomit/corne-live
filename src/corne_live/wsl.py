@@ -41,6 +41,7 @@ def launch_windows(args: Namespace, script: Path) -> int:
             "--mode", args.mode, "--size", str(args.size), "--opacity", str(args.opacity),
             "--position", args.position, "--layer", str(args.layer),
             "--fade-after", str(args.fade_after), "--fade-duration", str(args.fade_duration),
+            "--font-size", str(args.font_size),
             "--no-config",
         ])
         if args.device is not None:
@@ -48,7 +49,8 @@ def launch_windows(args: Namespace, script: Path) -> int:
         if args.monitor is not None:
             command.extend(["--monitor", str(args.monitor)])
         for enabled, flag in ((args.list_keyboards, "--list-keyboards"), (args.list_monitors, "--list-monitors"),
-                              (args.interactive, "--interactive"), (args.configure, "--configure")):
+                              (args.interactive, "--interactive"), (args.configure, "--configure"),
+                              (args.light_show, "--light-show")):
             if enabled:
                 command.append(flag)
         # The Windows overlay watches this token, so Ctrl+C on the Linux

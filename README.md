@@ -1,58 +1,224 @@
 # Corne Live
 
-A Windows desktop overlay for a 46-key wireless Corne split keyboard configured with Vial.
+A translucent, always-on-top keyboard overlay for Windows that shows the assignments on your Corne split keyboard and highlights keys as you press them.
 
-## Planned features
+Corne Live is built for a 46-key wireless Corne configured with Vial, using the W-CORNE 2.4 GHz USB receiver. It runs locally and is intended for normal desktop use without administrator privileges.
 
-- Import Vial .vil keymaps and render both keyboard halves and thumb keys.
-- Real-time key highlighting and active layer visualization when reliable device data is available.
-- Adjustable opacity, size, position, click-through mode and system tray controls.
-- Offline operation without administrator privileges or keystroke storage.
-- Standalone Windows executable.
+![Standard overlay showing a highlighted key on the base layer](docs/images/standard-overlay.png)
 
-## Run Corne Live
+*Synthetic 42-key demo in standard mode, with a simulated keypress.*
 
-Install [uv](https://docs.astral.sh/uv/) on Windows and run from the repository root in PowerShell or WSL:
+![Rainbow Light Show overlay showing a highlighted key on the numbers layer](docs/images/light-show-overlay.png)
 
-```sh
+*The same demo in Light Show mode on layer 1. Inherited assignments are dimmed and the current key glows.*
+
+## Features
+
+- Import a local Vial `.vil` export for the supported 46-key layout, including all layers and thumb keys.
+- Display physical switch activity and estimated layer changes through the supported W-CORNE receiver.
+- Highlight uniquely matching output keycodes through Windows Raw Input as a fallback.
+- Color-code modifiers, layer switches, navigation, editing, media, numbers and symbols.
+- Switch to a rainbow Light Show with visible legends, or use the standard action colors.
+- Customize keyboard size, label size, opacity, monitor, screen position and idle fading.
+- Keep the overlay click-through by default, with pause, resume, layer resynchronization and exit available in the Windows system tray.
+- Preview a built-in 42-key demo without connecting a keyboard or importing private data.
+
+## Compatibility and status
+
+| Component | Support |
+| --- | --- |
+| Operating system | Windows 10/11 target, with native Windows Python for live input |
+| Python | 3.14 or later |
+| Supported hardware layout | 46-key Corne with a 4 × 12 Vial matrix and two unused positions |
+| Matrix receiver | W-CORNE USB VID:PID `55D4:0461`, one connected receiver |
+| Other keyboards | Raw Input output-key highlighting may work with the supplied layout |
+| Runtime layer state | Estimated from physical switches and key assignments |
+| Installation | Run from source using uv. A standalone Windows executable is planned. |
+
+Physical highlighting and estimated layer switching have been validated by the owner on the W-CORNE receiver. Other layouts, firmware variants and receivers have limited verification. The Linux preview can be used for development, while live capture requires Windows.
+
+## Quick start
+
+Install [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/) on Windows. uv manages the Python environment and dependencies.
+
+Run the following commands in PowerShell.
+
+```powershell
+git clone https://github.com/cramyhtomit/corne-live.git
+cd corne-live
+uv sync
+Copy-Item config.example.toml config.toml
+uv run main.py
+```
+
+The first launch displays the synthetic keyboard at the bottom of your primary monitor. Right-click the Corne Live tray icon to access controls or exit the application.
+
+Open the interactive setup window with this command.
+
+```powershell
+uv run main.py --configure
+```
+
+### Running from WSL
+
+Install uv in both Windows and WSL, then run these commands from a WSL checkout.
+
+```bash
 uv sync
 cp config.example.toml config.toml
 uv run main.py
-uv run main.py --size=100
 ```
 
-Edit `config.toml` to choose your local Vial export and startup settings. Command-line arguments override the file for a single run. The sample file starts in preview mode. Set `mode = "matrix"` and `keymap = "keymaps/layout.vil"` for live use. The local `config.toml` is ignored by Git.
+The launcher forwards settings and paths to native Windows Python and uses a Windows virtual environment at `%LOCALAPPDATA%/CorneLive/venv`. Ctrl+C in the launching terminal closes the application.
 
-The default frameless overlay uses `--size=50`, half the size of the original preview. Use any whole-number percentage from 50 to 100. Its keycaps and estimated layer indicator float above other windows, with click-through enabled. In live modes the overlay fades after `fade_after` seconds without keyboard activity (default 3) and returns to the chosen opacity on the next keypress. Set `fade_after = 0` to disable fading. `fade_duration` controls the animation in milliseconds (default 250). Held keys keep it visible. The Corne Live tray icon provides Pause/Resume, starting-layer resynchronization, and Exit. Choose Exit or press Ctrl+C in the launching terminal to close the application and return to the command prompt. Export an updated `.vil` file into `keymaps/` and restart the application after changing assignments in Vial. The file stays local. On a fresh clone, create `keymaps/` and place your own Vial export there.
+## Connect your keyboard
 
-| Argument | Purpose |
+### 1. Export your Vial layout
+
+1. Open Vial and connect your Corne.
+2. Save the current layout as a `.vil` file.
+3. Create a `keymaps/` directory in the repository and save the export as `keymaps/layout.vil`.
+
+Your export stays local. Git ignores `.vil` files and the local configuration.
+
+### 2. Choose an input mode
+
+| Mode | What it displays | Requirements |
+| --- | --- | --- |
+| `preview` | Manual layer selection and visual preview | No hardware required |
+| `matrix` | Physical switch activity and estimated active layers | Supported W-CORNE receiver, matching export, unlocked Vial matrix |
+| `input` | Uniquely matching Windows keyboard output on the selected layer | Explicitly selected Windows keyboard interface |
+
+**Matrix mode (recommended for the supported Corne)**
+
+Connect the W-CORNE receiver. Unlock the keyboard in Vial if required to allow matrix queries, then close Vial to avoid simultaneous HID access.
+
+Use the following settings in `config.toml`.
+
+```toml
+keymap = "keymaps/layout.vil"
+mode = "matrix"
+device = ""
+layer = 0
+```
+
+Launch with `uv run main.py`. An empty device setting selects the W-CORNE receiver automatically in matrix mode. Alternatively, use this command for a single session.
+
+```powershell
+uv run main.py keymaps/layout.vil --mode matrix
+```
+
+Start on the selected layer and release all keys to initialize the estimate. The tray menu contains **Starting layer** for resynchronization. Stop Corne Live before returning to Vial to relock the keyboard.
+
+**Raw Input mode**
+
+List the available keyboard interfaces to find your keyboard number or USB VID:PID. Then launch with that identifier.
+
+```powershell
+uv run main.py --list-keyboards
+uv run main.py keymaps/layout.vil --mode input --device 55D4:0461 --layer 0
+```
+
+Use the correct identifier from your own list. For devices with duplicate USB identifiers, select their keyboard number or use the configuration window. Raw Input observes output keycodes, so duplicate assignments, layer-only keys and complex actions may be ambiguous or unavailable. Choose the displayed layer manually.
+
+## Appearance and configuration
+
+Copy [config.example.toml](config.example.toml) to `config.toml` and edit the settings. Relative keymap paths are resolved against the configuration file's directory. Restart the application to apply edits.
+
+```toml
+size = 50
+font_size = 80
+opacity = 0.85
+position = "bottom-center"
+monitor = 0
+fade_after = 3.0
+fade_duration = 250
+light_show = false
+```
+
+- **Size** changes the dimensions of the keyboard. `50` is half size and `100` is full size.
+- **Font size** changes the bold key legends independently of the keyboard dimensions. `80` is the default and `100` is the maximum. Long labels shrink further to fit.
+- **Opacity** controls how much of the desktop remains visible through the overlay.
+- **Idle fade** hides the compact overlay after the configured idle delay in live modes. A keypress restores it and held keys keep it visible. Set `fade_after = 0` to disable fading.
+- **Light Show** uses a color spectrum across the keyboard. The standard mode uses colors associated with key functions. Both retain key labels and current-key highlighting. Toggle Light Show from the tray or the configuration window.
+
+### Configuration reference
+
+Command-line options override the corresponding TOML defaults for one launch.
+
+| TOML setting | CLI option | Default | Values or behavior |
+| --- | --- | --- | --- |
+| `keymap` | Positional path | `""` | Local Vial export, or an empty string for the demo |
+| `mode` | `--mode` | `"preview"` | `preview`, `input`, `matrix` |
+| `device` | `--device` | `""` | Keyboard number or USB VID:PID |
+| `size` | `--size` | `50` | Integer 50–100 percent |
+| `font_size` | `--font-size` | `80` | Integer 50–100 percent |
+| `opacity` | `--opacity` | `0.85` | 0.1–1.0 |
+| `position` | `--position` | `"bottom-center"` | Top-left, top-center, top-right, center, bottom-left, bottom-center, bottom-right (lowercase) |
+| `monitor` | `--monitor` | `0` | 0 for primary in TOML, otherwise a display number |
+| `layer` | `--layer` | `0` | Valid layer in the loaded keymap |
+| `interactive` | `--interactive` / `--no-interactive` | `false` | Enable mouse interaction with the overlay |
+| `configure` | `--configure` / `--no-configure` | `false` | Open the full setup window |
+| `fade_after` | `--fade-after` | `3.0` | Idle seconds, 0 disables fading |
+| `fade_duration` | `--fade-duration` | `250` | Animation duration in milliseconds |
+| `light_show` | `--light-show` / `--no-light-show` | `false` | Enable the color spectrum |
+
+Additional commands are listed below.
+
+```powershell
+uv run main.py --help
+uv run main.py --list-keyboards
+uv run main.py --list-monitors
+uv run main.py --no-config
+uv run main.py --config custom.toml
+uv run main.py --size 75 --font-size 70 --opacity 0.7 --position bottom-right
+```
+
+The configuration window uses full-size keycaps and includes manual layer selection, device controls, an opacity slider and a pause button.
+
+## Troubleshooting
+
+| Symptom | What to check |
 | --- | --- |
-| `--mode matrix` | Physical switch highlighting and estimated layer switching for W-CORNE |
-| `--mode input --device 55D4:0461` | Match ordinary keyboard outputs to the selected layer |
-| `--size=75` | Use 75% of the original key dimensions (50–100, default 50) |
-| `--opacity=0.7` | Adjust the overlay's opacity (0.1–1.0) |
-| `--position=bottom-right` | Move the overlay to a screen anchor (default `bottom-center`) |
-| `--monitor=2` | Place the overlay on the second display (default primary) |
-| `--list-monitors` | List display numbers and exit |
-| `--layer=2` | Set the manual or starting layer |
-| `--interactive` | Allow mouse interaction |
-| `--configure` | Open the complete configuration window |
-| `--list-keyboards` | List keyboard interfaces and exit |
-| `--fade-after=3` | Idle seconds before fading; 0 disables it |
-| `--fade-duration=250` | Fade animation duration in milliseconds |
-| `--config other.toml` | Use a different defaults file |
-| `--no-config` | Ignore the local defaults file |
+| Overlay is missing after typing stops | Idle fading may be active. Press a key, or set `fade_after = 0`. |
+| Matrix is locked | Unlock in Vial, close Vial, and relaunch Corne Live. |
+| Receiver cannot be identified | Check the USB connection and run `--list-keyboards`. Matrix mode expects one supported receiver. |
+| Layers appear incorrect | Release all keys and select the actual starting layer from the tray. The layer estimate can diverge for complex actions or missed events. |
+| Key labels do not match the keyboard | Export the current layout again from Vial and restart Corne Live. |
+| Input stops after a disconnect | Reconnect the receiver and restart, or refresh and select the device again in `--configure`. |
+| System tray is unavailable | Launch with `--configure` to access the visible controls. |
+| Overlay is on the wrong screen | Run `--list-monitors` and specify a display with `--monitor`. |
 
-Run `uv run main.py --help` for all options, or run `uv run main.py --no-config` for the synthetic demo. A WSL invocation automatically delegates to Windows `uv.exe` using a separate Windows environment under `%LOCALAPPDATA%/CorneLive/venv`. Install uv on both Windows and WSL for this workflow. Native Windows clones use the regular `uv run` command directly. Use `--configure` in Linux environments without a system tray. Run `uv run pytest` for the tests.
+## Privacy and hardware behavior
 
-### Matrix mode
+Corne Live operates offline after dependencies are installed. Live input is opt-in and scoped to the selected keyboard or supported receiver. The application keeps current pressed-key state in memory for visualization and discards it when capture stops. It does not store typed text, retain keystroke history, transmit events, or include telemetry.
 
-For the W-CORNE receiver (55D4:0461), unlock the matrix through Vial if required and close Vial to avoid concurrent HID queries. Start the overlay with `--mode matrix` and the current local export. The app sends read-only status and matrix commands. Layer state is an estimate derived from momentary, layer-tap and toggle assignments. Complex actions and missed transitions can cause divergence. Select the actual current starting layer in the tray menu to resynchronize, and stop the overlay before relocking in Vial.
+Matrix mode sends read-only Vial unlock-status and switch-matrix queries. The application does not flash firmware, change Vial assignments, unlock the keyboard automatically, inject keys or block normal typing. The current layer is always labeled as manual or estimated. Complex firmware actions, including tap dances and macros, can affect estimation accuracy.
 
-Windows Raw Input is the fallback. It recognizes uniquely matching output keycodes on the manually selected layer. Tap-dance, macros, layer-only actions and duplicate assignments may be unavailable or ambiguous. Input stays local with no text or event history retained.
+## Development
 
-## Status
+Corne Live uses Python, PySide6, Windows Raw Input, HIDAPI and pytest.
 
-Corne Live supports local Vial exports, owner-validated physical matrix highlighting and estimated layer switching, and opt-in Windows Raw Input highlighting. Direct firmware layer-state telemetry remains unverified. No firmware changes have been made.
+```sh
+uv sync
+uv run pytest
+```
 
-See [AGENTS.md](AGENTS.md) for development instructions and [CONTEXT.md](CONTEXT.md) for project background, architecture and roadmap.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, testing and reporting issues. [CONTEXT.md](CONTEXT.md) documents hardware findings and architectural decisions.
+
+## Roadmap
+
+- Validate additional Corne layouts and receivers.
+- Improve layer inference for more Vial actions and investigate direct layer-state telemetry.
+- Expand Windows hardware, focus and reconnection testing.
+- Package a standalone Windows executable.
+
+## Acknowledgments
+
+Corne Live was inspired by [Voyager Ghost](https://www.reddit.com/r/zsaVoyager/comments/1xu9t8f/i_vibecoded_a_seethrough_ghost_overlay_of_my/). The overlay and screenshots above are Corne Live's implementation using a synthetic keymap.
+
+The project builds on [Vial](https://get.vial.today/) and [QMK](https://qmk.fm/).
+
+## License
+
+A project license has yet to be selected.

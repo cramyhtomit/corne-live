@@ -88,6 +88,7 @@ uv run main.py [keymaps/layout.vil] [options]
 | `--mode` | `preview`, `input`, `matrix` | `preview` | Static preview, Windows output-key detection, or physical matrix detection with estimated layer switching |
 | `--device` | Keyboard number or USB `VID:PID` | `55D4:0461` in matrix mode | Select the receiver; required for input mode |
 | `--size` | Integer `50`–`100` | `50` | Percentage of original key dimensions (29–58 pixels per key unit) |
+| `--font-size` | Integer `50`–`100` | `80` | Key legend size as a percentage of maximum |
 | `--opacity` | `0.1`–`1.0` | `0.85` | Set overall window opacity |
 | `--position` | `top-left`, `top-center`, `top-right`, `center`, `bottom-left`, `bottom-center`, `bottom-right` | `bottom-center` | Anchor the overlay on the screen |
 | `--monitor` | Display number from `--list-monitors` | Primary display | Choose the monitor for the overlay |
@@ -97,6 +98,7 @@ uv run main.py [keymaps/layout.vil] [options]
 | `--configure`, `--no-configure` | Flag | Off | Open or disable the full configuration window |
 | `--fade-after` | Nonnegative seconds | `3.0` | Idle delay before fading (0 disables fading) |
 | `--fade-duration` | Nonnegative milliseconds | `250` | Duration of fade animation |
+| `--light-show`, `--no-light-show` | Flag | Off | Enable or disable the color spectrum |
 | `--config` | TOML path | `config.toml` | Use alternate defaults |
 | `--no-config` | Flag | Off | Ignore the local config file |
 | `--list-keyboards` | Flag | Off | List Windows keyboard interfaces and exit |
@@ -118,3 +120,7 @@ uv run main.py --help
 ```
 
 Matrix mode requires a local Vial export and one connected W-CORNE receiver. Close Vial before starting matrix polling. After changing Vial assignments, export the updated `.vil` file into `keymaps/` and restart Corne Live using that file.
+
+## Overlay colors
+
+The overlay uses translucent neutral keycaps with distinct colors for recognized modifiers, layer actions, navigation, media, numbers, editing actions and symbols. Transparent assignments inherited from lower layers appear dimmer. Live pressed positions brighten and glow in their assigned color. Light show mode uses a position-based color spectrum and retains bold key legends, current-key highlights and the layer confidence indicator. Toggle it in the tray menu or configuration window, or set `light_show = true` in the local configuration (CLI override `--light-show` or `--no-light-show`). Unknown keycodes retain their fallback labels. The `font_size` setting controls bold key legend size independently of overlay size, from 50 to 100 percent of the maximum (default 80). Long labels shrink further if necessary to fit.

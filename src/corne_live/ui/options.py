@@ -17,6 +17,8 @@ class Options:
     interactive: bool = False
     fade_after: float = 3.0
     fade_duration: int = 250
+    light_show: bool = False
+    font_size: int = 80
 
     @property
     def key_unit(self) -> int:
