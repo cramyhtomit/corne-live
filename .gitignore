@@ -4,3 +4,5 @@ __pycache__/
 *.vil
 VialScreenshots/
 /config.toml
+/keymaps/
+*.vil:Zone.Identifier

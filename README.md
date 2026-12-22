@@ -80,7 +80,7 @@ The launcher forwards settings and paths to native Windows Python and uses a Win
 2. Save the current layout as a `.vil` file.
 3. Create a `keymaps/` directory in the repository and save the export as `keymaps/layout.vil`.
 
-Your export stays local. Git ignores `.vil` files and the local configuration.
+Your export stays local. Git ignores the entire `keymaps/` directory, `.vil` files, and the local configuration.
 
 ### 2. Choose an input mode
 
