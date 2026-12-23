@@ -358,13 +358,16 @@ class Preview(QWidget):
         self.options = replace(self.options, light_show=enabled)
         self.render_labels()
 
-    def apply_runtime_setting(self, name, value):
-        if name == "monitor":
-            if value > len(QApplication.screens()):
-                raise ValueError("Monitor is unavailable; use --list-monitors before launch.")
-            value = value or None
+    def validate_runtime_setting(self, name, value):
+        if name == "monitor" and value > len(QApplication.screens()):
+            raise ValueError("Monitor is unavailable; use --list-monitors before launch.")
         if name == "layer" and value >= len(self.keymap.layers):
             raise ValueError("Layer is outside the current keymap.")
+
+    def apply_runtime_setting(self, name, value):
+        self.validate_runtime_setting(name, value)
+        if name == "monitor":
+            value = value or None
         self.options = replace(self.options, **{name: value})
         if name == "stdout":
             logger.setLevel(logging.INFO if value else logging.WARNING)

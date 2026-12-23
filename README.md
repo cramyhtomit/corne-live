@@ -198,11 +198,12 @@ While the compact overlay is running, type a command in the same terminal and pr
 --monitor 2
 --light-show true
 --config-save
+--reset
 ```
 
-Use `--fade false` to keep the configured normal opacity throughout typing and idle periods. Use `--fade true` to re-enable the configured delays, or `--typing-delay 0` to keep idle fading while disabling typing dimming. The live help lists all supported settings and ranges. Boolean commands take `true` or `false`. Changing mode, device, or keymap requires restarting.
+Use `--fade false` to keep the configured normal opacity throughout typing and idle periods. Use `--fade true` to re-enable the configured delays, or `--typing-delay 0` to keep idle fading while disabling typing dimming. The live help (`--config-help`, `--help`, or `-h`) describes all supported commands, settings, accepted values and examples. Boolean commands take `true` or `false`. Changing mode, device, or keymap requires restarting.
 
-Live changes apply immediately and last until exit. `--config-save` writes the current runtime settings to the selected TOML file (default `config.toml`), retaining existing launch settings. Saving rewrites the flat TOML with normalized formatting. The live terminal controls are available in compact overlay mode. Ctrl+C and tray Exit still close the application.
+Live changes apply immediately and last until exit. `--config-save` writes the current runtime settings to the selected TOML file (default `config.toml`), retaining existing launch settings. Saving rewrites the flat TOML with normalized formatting. Enter `--reset` to reload the current saved runtime settings from that file, discarding unsaved changes and startup overrides for those settings. The file is read again each time, and omitted settings use the application defaults. Mode, keymap and device remain as selected at startup. The live terminal controls are available in compact overlay mode. Ctrl+C and tray Exit still close the application.
 
 The configuration window uses full-size keycaps and includes manual layer selection, device controls, an opacity slider and a pause button.
 
