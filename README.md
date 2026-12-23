@@ -124,7 +124,7 @@ The listing shows each detected Windows keyboard interface number and USB VID:PI
 
 ## Appearance and configuration
 
-Copy [config.example.toml](config.example.toml) to `config.toml` and edit the settings. Relative keymap paths are resolved against the configuration file's directory. Restart the application to apply edits.
+Copy [config.example.toml](config.example.toml) to `config.toml` and edit the settings. Relative keymap paths are resolved against the configuration file's directory. Restart the application to apply file edits, or use the live terminal commands below.
 
 ```toml
 size = 50
@@ -163,6 +163,7 @@ Command-line options override the corresponding TOML defaults for one launch.
 | `monitor_switch_key` | `--monitor-switch-key` | `"KC_LALT"` | Double-tap a basic keycode to cycle displays during live capture; empty disables |
 | `layer` | `--layer` | `0` | Valid layer in the loaded keymap |
 | `configure` | `--configure` / `--no-configure` | `false` | Open the full setup window |
+| `fade` | `--fade`, `--no-fade` | `true` | Enable automatic opacity transitions |
 | `fade_after` | `--fade-after` | `3.0` | Idle seconds, 0 disables fading |
 | `fade_duration` | `--fade-duration` | `250` | Animation duration in milliseconds |
 | `typing_opacity` | `--typing-opacity` | `0.20` | 0.1–1.0, capped at the normal opacity |
@@ -179,6 +180,27 @@ uv run main.py --no-config
 uv run main.py --config custom.toml
 uv run main.py --size 75 --font-size 70 --opacity 0.7 --position bottom-right
 ```
+
+### Live terminal configuration
+
+While the compact overlay is running, type a command in the same terminal and press Enter. This also works when launching from WSL.
+
+```text
+--config-help
+--config-show
+--fade false
+--typing-delay 0
+--opacity 0.85
+--size 80
+--font-size 90
+--monitor 2
+--light-show true
+--config-save
+```
+
+Use `--fade false` to keep the configured normal opacity throughout typing and idle periods. Use `--fade true` to re-enable the configured delays, or `--typing-delay 0` to keep idle fading while disabling typing dimming. The live help lists all supported settings and ranges. Boolean commands take `true` or `false`. Changing mode, device, or keymap requires restarting.
+
+Live changes apply immediately and last until exit. `--config-save` writes the current runtime settings to the selected TOML file (default `config.toml`), retaining existing launch settings. Saving rewrites the flat TOML with normalized formatting. The live terminal controls are available in compact overlay mode. Ctrl+C and tray Exit still close the application.
 
 The configuration window uses full-size keycaps and includes manual layer selection, device controls, an opacity slider and a pause button.
 

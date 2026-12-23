@@ -25,6 +25,8 @@ def main():
     parser.add_argument("--layer", type=int, help="Manual or initial inferred layer")
     parser.add_argument("--interactive", action=argparse.BooleanOptionalAction, help=argparse.SUPPRESS)
     parser.add_argument("--configure", action=argparse.BooleanOptionalAction, help="Open the full configuration window")
+    parser.add_argument("--fade", action=argparse.BooleanOptionalAction, help="Enable automatic opacity transitions")
+    parser.add_argument("--runtime-config", type=Path, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--fade-after", type=float, help="Idle seconds before fade (0 disables it)")
     parser.add_argument("--fade-duration", type=int, help="Fade animation duration in milliseconds")
     parser.add_argument("--typing-opacity", type=float, help="Opacity during sustained typing, 0.1–1.0 (default 0.2)")
@@ -36,6 +38,7 @@ def main():
     parser.add_argument("--parent-token", type=Path, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args()
     config_path = args.config or Path(__file__).resolve().with_name("config.toml")
+    args.runtime_config = args.runtime_config or config_path.resolve()
     if args.no_config or args.list_keyboards or args.list_monitors or (args.config is None and not config_path.exists()):
         config_path = None
     try:
@@ -99,9 +102,9 @@ def main():
         position=args.position, monitor=args.monitor, layer=args.layer, mode=args.mode,
         monitor_switch_key=args.monitor_switch_key,
         device=args.device,
-        fade_after=args.fade_after, fade_duration=args.fade_duration, light_show=args.light_show,
+        fade=args.fade, fade_after=args.fade_after, fade_duration=args.fade_duration, light_show=args.light_show,
         typing_opacity=args.typing_opacity, typing_delay=args.typing_delay,
-    ), parent_token=args.parent_token)
+    ), parent_token=args.parent_token, config_path=args.runtime_config)
 
 
 if __name__ == "__main__":

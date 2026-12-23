@@ -25,6 +25,20 @@ class IdleFade(QObject):
         self.animation = QPropertyAnimation(window, b"windowOpacity", self)
         self.animation.setDuration(duration)
 
+    def reconfigure(self, *, opacity: float, delay: float, duration: int,
+                    typing_opacity: float, typing_delay: float, capturing: bool, held: bool):
+        self.stop()
+        self.opacity = opacity
+        self.enabled = delay > 0
+        self.timer.setInterval(round(delay * 1000))
+        self.animation.setDuration(duration)
+        self.typing_opacity = min(typing_opacity, opacity)
+        self.typing_delay = typing_delay
+        self.window.setProperty("windowOpacity", opacity)
+        if capturing:
+            self.start()
+            self.activity(held)
+
     def start(self):
         if not self.enabled:
             return

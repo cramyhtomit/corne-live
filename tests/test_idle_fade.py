@@ -111,3 +111,24 @@ def test_typing_cooldown_can_be_disabled_and_never_increases_opacity(monkeypatch
         assert target.opacity == opacity
         fade.stop()
     app.processEvents()
+
+
+def test_runtime_fade_disable_and_restore_while_held():
+    app = QCoreApplication.instance() or QCoreApplication([])
+    target = OpacityTarget()
+    fade = IdleFade(target, 0.65)
+    fade.start()
+    fade.animate_to(0.2)
+    fade.reconfigure(opacity=0.8, delay=0, duration=20, typing_opacity=0.2,
+                     typing_delay=1.5, capturing=True, held=True)
+    assert target.opacity == 0.8
+    assert not fade.active
+    assert not fade.timer.isActive()
+    fade.reconfigure(opacity=0.8, delay=3, duration=20, typing_opacity=0.2,
+                     typing_delay=1.5, capturing=True, held=True)
+    assert fade.active
+    assert not fade.timer.isActive()
+    fade.activity(held=False)
+    assert fade.timer.isActive()
+    fade.stop()
+    app.processEvents()

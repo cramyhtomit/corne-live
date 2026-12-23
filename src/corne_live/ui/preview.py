@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 import logging
 import sys
@@ -20,6 +21,7 @@ from corne_live.keymap.model import Keymap
 from corne_live.keymap.vial import load_vial
 from corne_live.ui.options import Options
 from corne_live.ui.idle_fade import IdleFade
+from corne_live.ui.runtime_config import RuntimeConfig
 from corne_live.ui.key_colors import key_color, key_style, spectrum_color
 
 logger = logging.getLogger(__name__)
@@ -36,7 +38,7 @@ class Preview(QWidget):
         self.light_show = self.options.light_show
         self.key_glows = {}
         self.idle_fade = None if self.options.configure else IdleFade(
-            self, self.options.opacity, self.options.fade_after, self.options.fade_duration,
+            self, self.options.opacity, self.options.fade_after if self.options.fade else 0, self.options.fade_duration,
             typing_opacity=self.options.typing_opacity, typing_delay=self.options.typing_delay,
         )
         self.requested_device_path = None
@@ -158,15 +160,7 @@ class Preview(QWidget):
                 child.hide()
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-        font_size = round(7 + (unit - 29) * 5 / 29)
-        self.setStyleSheet(f"""
-            QWidget {{ background: transparent; color: #eaf9f6; }}
-            QMenu {{ background: #1b282e; color: #eaf9f6; border: 1px solid #48616a; }}
-            QMenu::item {{ padding: 5px 20px; }}
-            QMenu::item:selected {{ background: #36534f; }}
-            QLabel {{ color: #eaf9f6; background: rgba(20, 32, 39, 170);
-                border-radius: 3px; font-size: {font_size}px; padding: 1px; }}
-        """)
+        self.set_overlay_style(unit)
         self.badge = QLabel()
         self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.badge.setFixedWidth(round(2.8 * unit))
@@ -179,6 +173,17 @@ class Preview(QWidget):
             self.foreground_timer.setInterval(250)
             self.foreground_timer.timeout.connect(self.check_foreground_window)
             self.foreground_timer.start()
+
+    def set_overlay_style(self, unit):
+        font_size = round(7 + (unit - 29) * 5 / 29)
+        self.setStyleSheet(f"""
+            QWidget {{ background: transparent; color: #eaf9f6; }}
+            QMenu {{ background: #1b282e; color: #eaf9f6; border: 1px solid #48616a; }}
+            QMenu::item {{ padding: 5px 20px; }}
+            QMenu::item:selected {{ background: #36534f; }}
+            QLabel {{ color: #eaf9f6; background: rgba(20, 32, 39, 170);
+                border-radius: 3px; font-size: {font_size}px; padding: 1px; }}
+        """)
 
     def create_tray(self):
         pixmap = QPixmap(32, 32)
@@ -198,7 +203,7 @@ class Preview(QWidget):
         resync = menu.addMenu("Starting layer")
         for index in range(len(self.keymap.layers)):
             resync.addAction(f"Layer {index}", lambda checked=False, index=index: self.resync_layer(index))
-        light_show = menu.addAction("Light show")
+        light_show = self.tray_light_show = menu.addAction("Light show")
         light_show.setCheckable(True)
         light_show.setChecked(self.light_show)
         light_show.toggled.connect(self.set_light_show)
@@ -282,6 +287,7 @@ class Preview(QWidget):
         current = self.screen()
         index = screens.index(current) if current in screens else -1
         next_index = (index + 1) % len(screens)
+        self.options = replace(self.options, monitor=next_index + 1)
         self.move_overlay(screens[next_index])
         self.restore_overlay_topmost()
         logger.info("Overlay moved to monitor %s", next_index + 1)
@@ -347,7 +353,59 @@ class Preview(QWidget):
 
     def set_light_show(self, enabled: bool):
         self.light_show = enabled
+        self.options = replace(self.options, light_show=enabled)
         self.render_labels()
+
+    def apply_runtime_setting(self, name, value):
+        if name == "monitor":
+            if value > len(QApplication.screens()):
+                raise ValueError("Monitor is unavailable; use --list-monitors before launch.")
+            value = value or None
+        if name == "layer" and value >= len(self.keymap.layers):
+            raise ValueError("Layer is outside the current keymap.")
+        self.options = replace(self.options, **{name: value})
+        if name in {"fade", "fade_after", "fade_duration", "typing_delay", "typing_opacity", "opacity"}:
+            capturing = self.matrix is not None or (self.raw is not None and self.raw.selected is not None)
+            held = bool(self.inference.pressed if self.matrix is not None else self.state.held)
+            self.idle_fade.reconfigure(
+                opacity=self.options.opacity, delay=self.options.fade_after if self.options.fade else 0,
+                duration=self.options.fade_duration, typing_opacity=self.options.typing_opacity,
+                typing_delay=self.options.typing_delay, capturing=capturing, held=held,
+            )
+        elif name == "size":
+            unit = self.options.key_unit
+            padding = max(5, unit // 5)
+            width = round((max(key.x for key in self.keymap.keys) + 1) * unit)
+            height = round((max(key.y for key in self.keymap.keys) + 1) * unit)
+            self.board.setFixedSize(width + 2 * padding, height + 2 * padding)
+            for key in self.keymap.keys:
+                self.buttons[key.position].setGeometry(
+                    padding + round(key.x * unit), padding + round(key.y * unit),
+                    unit - max(2, unit // 12), unit - max(2, unit // 12),
+                )
+                self.key_glows[key.position].setBlurRadius(max(8, unit // 2))
+            self.badge.setFixedWidth(round(2.8 * unit))
+            self.set_overlay_style(unit)
+            self.render_labels()
+            self.layout().activate()
+            self.setFixedSize(self.sizeHint())
+            self.move_overlay(self.screen())
+        elif name == "font_size":
+            self.render_labels()
+        elif name == "light_show":
+            self.tray_light_show.setChecked(value)
+        elif name == "monitor":
+            screens = QApplication.screens()
+            display = QApplication.primaryScreen() if value is None else screens[value - 1]
+            self.move_overlay(display)
+        elif name == "position":
+            self.move_overlay(self.screen())
+        elif name == "monitor_switch_key":
+            self.monitor_switch_code = shortcut_code(value)
+            self.monitor_tap.reset()
+        elif name == "layer":
+            self.resync_layer(value)
+        self.restore_overlay_topmost()
 
     def render_labels(self):
         layer = self.layer.currentIndex()
@@ -581,7 +639,7 @@ class Preview(QWidget):
                 self.start_requested_mode()
 
 
-def run(path: Path | None = None, options: Options | None = None, *, parent_token: Path | None = None):
+def run(path: Path | None = None, options: Options | None = None, *, parent_token: Path | None = None, config_path: Path | None = None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [Corne Live] %(message)s",
                         datefmt="%H:%M:%S")
     app = QApplication([])
@@ -603,7 +661,7 @@ def run(path: Path | None = None, options: Options | None = None, *, parent_toke
         preview.place_overlay()
     preview.show()
     logger.info("Started | mode %s | idle fade %.2fs | typing opacity %.0f%%",
-                options.mode, options.fade_after, options.typing_opacity * 100)
+                options.mode, options.fade_after if options.fade else 0, options.typing_opacity * 100)
     interrupted = False
 
     def request_interrupt(signum, frame):
@@ -632,10 +690,14 @@ def run(path: Path | None = None, options: Options | None = None, *, parent_toke
     status_timer.timeout.connect(preview.restore_overlay_topmost)
     status_timer.timeout.connect(preview.log_status)
     status_timer.start()
+    if not options.configure:
+        runtime = RuntimeConfig(preview, config_path)
     QTimer.singleShot(0, start_capture)
     try:
         return app.exec()
     finally:
+        if not options.configure:
+            runtime.timer.stop()
         status_timer.stop()
         shutdown_timer.stop()
         signal.signal(signal.SIGINT, previous_handler)

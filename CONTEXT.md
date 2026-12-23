@@ -34,6 +34,7 @@ The owner wants a Windows equivalent of the idea of a keyboard overlay: a graphi
 | `state/keypress.py`, `state/layers.py` | Match output codes to positions and estimate active layers from physical switch transitions |
 | `state/double_tap.py` | Detect short, isolated double-tap shortcuts from selected-device reports |
 | `ui/preview.py`, `ui/key_colors.py` | Render split-key geometry, labels, colors, highlights, configuration controls and the tray |
+| `ui/runtime_config.py` | Read explicit terminal commands and apply live settings on the Qt thread |
 | `ui/idle_fade.py` | Manage normal opacity, typing cooldown and idle fade without hiding the input window |
 | `wsl.py` | Translate paths and forward resolved arguments to a native Windows uv environment |
 
@@ -114,7 +115,7 @@ The compact overlay in live input and matrix modes uses a typing session that st
 4. Holding a key prevents idle fade. Releasing all keys starts the `fade_after` countdown (default 3.0 seconds).
 5. At the end of the idle countdown the overlay fades to transparent and resets the typing session. The next keypress restores the normal opacity.
 
-Both dimming and idle fade use `fade_duration` (default 250 milliseconds). Set `typing_delay = 0` to disable the typing cooldown, or `fade_after = 0` to disable both automatic opacity transitions. Pausing or stopping live capture restores the normal opacity.
+Both dimming and idle fade use `fade_duration` (default 250 milliseconds). Set `typing_delay = 0` to disable the typing cooldown, or `fade = false` / `fade_after = 0` to disable both automatic opacity transitions. Pausing or stopping live capture restores the normal opacity.
 
 The terminal reports startup, capture lifecycle and errors, monitor switches, shutdown, and a status line every five seconds with capture mode, Qt window visibility, current opacity and monitor number. The status `shown by Qt` indicates that Qt considers the window shown with nonzero opacity. It does not establish Windows compositor visibility. Status lines contain no key assignments, matrix positions or typed text.
 
@@ -144,6 +145,7 @@ uv run main.py [keymaps/layout.vil] [options]
 | `--list-monitors` | Flag | Off | List connected monitors and exit |
 | `--layer` | Valid layer number in the keymap | `0` | Choose the manual or initial inferred layer |
 | `--configure`, `--no-configure` | Flag | Off | Open or disable the full configuration window |
+| `--fade`, `--no-fade` | Flag | On | Enable or disable automatic opacity transitions |
 | `--fade-after` | Nonnegative seconds | `3.0` | Idle delay before fading (0 disables both opacity transitions) |
 | `--fade-duration` | Nonnegative milliseconds | `250` | Duration of fade animation |
 | `--typing-opacity` | 0.1–1.0 | `0.20` | Opacity during continuous typing, capped by normal opacity |
@@ -172,12 +174,18 @@ uv run main.py --help
 
 Matrix mode requires a local Vial export and one connected W-CORNE receiver. Close Vial before starting matrix polling. After changing Vial assignments, export the updated `.vil` file into `keymaps/` and restart Corne Live using that file.
 
+## Live terminal configuration
+
+The compact overlay accepts explicit newline-delimited commands in the launching terminal. The reader uses the console descriptor and queues commands for Qt so input waiting does not block rendering or capture. Native Windows stdin also receives commands from the WSL launcher. Type `--config-help` to list supported runtime parameters and `--config-show` to inspect the current configuration. For example, `--fade false` immediately restores normal opacity and disables typing and idle transitions; `--fade true` restores the configured transition delays. `--typing-delay 0` disables only typing dimming. Values remain temporary until `--config-save` writes the live settings to the selected TOML file (retaining existing launch settings and normalizing file formatting). Mode, device and keymap remain startup options.
+
+The Windows synthetic preview was verified from a WSL terminal with help, fade, size, opacity, current settings and Ctrl+C. Live device behavior still requires owner testing.
+
 ## Verification and documentation
 
 - Owner-validated on the W-CORNE receiver: physical key highlighting, estimated layer switching, and ordinary Windows keypress highlighting.
 - Native Windows preview and device discovery have been verified from WSL, including the new `--list-devices` command.
 - Synthetic offscreen previews verified semantic colors, Light Show, bold readable labels, font scaling, highlighting, layer changes and the manual layer indicator. The README includes screenshots rendered from the synthetic keymap.
-- The automated suite currently passes 32 tests covering Vial parsing, geometry, layer inference, output matching, Raw Input, matrix decoding, configuration/CLI precedence, Windows forwarding, idle fade, typing cooldown/reset and double-tap detection.
+- The automated suite currently passes 47 tests covering Vial parsing, geometry, layer inference, output matching, Raw Input, matrix decoding, configuration/CLI precedence, Windows forwarding, idle fade, typing cooldown/reset and double-tap detection.
 - Direct firmware layer state, additional receiver variants, and the newest UI and dynamic opacity behavior on actual Windows hardware still need further verification.
 
 [README.md](README.md) provides public installation, compatibility, feature, configuration and troubleshooting instructions. [CONTRIBUTING.md](CONTRIBUTING.md) explains development and safe hardware reporting. [AGENTS.md](AGENTS.md) defines project constraints. A project license is pending owner selection. Local Vial exports and `config.toml` stay ignored by Git, and screenshots use synthetic layouts.

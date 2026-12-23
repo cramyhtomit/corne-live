@@ -10,6 +10,7 @@ monitor_switch_key = "KC_LALT" # double-tap to cycle displays; empty disables
 position = "bottom-center"  # see --help for anchors
 layer = 0                   # manual or starting inferred layer
 configure = false           # true opens the configuration window
+fade = true                 # enable automatic opacity transitions
 fade_after = 3.0             # idle seconds; 0 disables fading
 fade_duration = 250          # fade animation duration in milliseconds
 typing_opacity = 0.20       # opacity during continuous typing

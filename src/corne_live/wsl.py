@@ -46,6 +46,10 @@ def launch_windows(args: Namespace, script: Path) -> int:
             "--monitor-switch-key", args.monitor_switch_key,
             "--no-config",
         ])
+        if not getattr(args, "fade", True):
+            command.append("--no-fade")
+        if getattr(args, "runtime_config", None) is not None:
+            command.extend(["--runtime-config", windows_path(args.runtime_config)])
         if args.device is not None:
             command.extend(["--device", args.device])
         if args.monitor is not None:
