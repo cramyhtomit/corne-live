@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 import sys
 
-from corne_live.config import load_defaults
+from corne_live.config import boolean, load_defaults
 from corne_live.state.double_tap import shortcut_code
 from corne_live.ui.options import Options, POSITIONS
 from corne_live.wsl import is_wsl, launch_windows
@@ -25,6 +25,8 @@ def main():
     parser.add_argument("--layer", type=int, help="Manual or initial inferred layer")
     parser.add_argument("--interactive", action=argparse.BooleanOptionalAction, help=argparse.SUPPRESS)
     parser.add_argument("--configure", action=argparse.BooleanOptionalAction, help="Open the full configuration window")
+    parser.add_argument("--stdout", nargs="?", const=True, type=boolean, help="Print routine terminal status messages (true or false)")
+    parser.add_argument("--no-stdout", dest="stdout", action="store_false", help="Disable routine terminal status messages")
     parser.add_argument("--fade", action=argparse.BooleanOptionalAction, help="Enable automatic opacity transitions")
     parser.add_argument("--runtime-config", type=Path, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--fade-after", type=float, help="Idle seconds before fade (0 disables it)")
@@ -102,7 +104,7 @@ def main():
         position=args.position, monitor=args.monitor, layer=args.layer, mode=args.mode,
         monitor_switch_key=args.monitor_switch_key,
         device=args.device,
-        fade=args.fade, fade_after=args.fade_after, fade_duration=args.fade_duration, light_show=args.light_show,
+        stdout=args.stdout, fade=args.fade, fade_after=args.fade_after, fade_duration=args.fade_duration, light_show=args.light_show,
         typing_opacity=args.typing_opacity, typing_delay=args.typing_delay,
     ), parent_token=args.parent_token, config_path=args.runtime_config)
 

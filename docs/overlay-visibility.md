@@ -16,7 +16,7 @@ The status line now reports `shown by Qt` for a shown window with nonzero opacit
 
 ## If the problem returns
 
-1. Restart Corne Live to ensure the current code is loaded. Confirm whether a held key restores the overlay, whether the terminal reports nonzero opacity, and whether double-tapping the monitor shortcut moves it to a working display.
+1. Restart Corne Live to ensure the current code is loaded and enable diagnostic messages with `--stdout true` (at launch or in the running terminal). Confirm whether a held key restores the overlay, whether the terminal reports nonzero opacity, and whether double-tapping the monitor shortcut moves it to a working display.
 2. Use `uv run main.py --fade-after 0` with the usual configuration to disable automatic fading for the duration of one run. If the symptom persists with nonzero opacity, investigate placement and stacking.
 3. Close the live instance and check display numbering with `uv run main.py --list-monitors`. Qt's display numbers can differ from Windows Settings.
 4. Use the synthetic preview to test rendering independently of the receiver. Repeat this command for each affected monitor, switching between normal application windows while the preview is displayed.

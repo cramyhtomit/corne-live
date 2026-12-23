@@ -8,18 +8,13 @@ from threading import Thread
 
 from PySide6.QtCore import QTimer
 
-from corne_live.config import save_runtime_settings
+from corne_live.config import boolean, save_runtime_settings
 from corne_live.state.double_tap import shortcut_code
 from corne_live.ui.options import POSITIONS
 
 
-def boolean(value):
-    if value.lower() not in ("true", "false"):
-        raise ValueError("expected true or false")
-    return value.lower() == "true"
-
-
 SETTINGS = {
+    "stdout": (boolean, "true or false (routine terminal output)"),
     "fade": (boolean, "true or false"),
     "fade_after": (float, "0–2147483 seconds"),
     "fade_duration": (int, "0–2147483647 milliseconds"),

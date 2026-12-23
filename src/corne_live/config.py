@@ -21,6 +21,7 @@ CONFIG_TYPES = {
     "layer": (int,),
     "interactive": (bool,),
     "configure": (bool,),
+    "stdout": (bool,),
     "fade": (bool,),
     "fade_after": (float, int),
     "fade_duration": (int,),
@@ -29,6 +30,12 @@ CONFIG_TYPES = {
     "light_show": (bool,),
     "font_size": (int,),
 }
+
+
+def boolean(value: str) -> bool:
+    if value.lower() not in ("true", "false"):
+        raise ValueError("expected true or false")
+    return value.lower() == "true"
 
 
 def load_defaults(path: Path | None = None) -> dict:

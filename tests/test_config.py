@@ -43,7 +43,7 @@ def test_cli_overrides_config_and_can_disable_it(tmp_path, monkeypatch):
     script = Path(__file__).resolve().parents[1] / "main.py"
     main = runpy.run_path(str(script))["main"]
     config = tmp_path / "custom.toml"
-    config.write_text('keymap = "example.vil"\nmode = "matrix"\nsize = 75\ninteractive = true\nfade_after = 7\nfont_size = 70\ntyping_opacity = 0.4\ntyping_delay = 2.0\n')
+    config.write_text('keymap = "example.vil"\nmode = "matrix"\nsize = 75\ninteractive = true\nfade_after = 7\nfont_size = 70\ntyping_opacity = 0.4\ntyping_delay = 2.0\nstdout = true\n')
     captured = {}
     monkeypatch.setitem(main.__globals__, "is_wsl", lambda: True)
     monkeypatch.setitem(main.__globals__, "launch_windows", lambda args, script: captured.update(vars(args)) or 0)
@@ -56,6 +56,11 @@ def test_cli_overrides_config_and_can_disable_it(tmp_path, monkeypatch):
     assert captured["font_size"] == 90
     assert captured["typing_opacity"] == 0.4
     assert captured["typing_delay"] == 2.0
+    assert captured["stdout"] is True
+    for flag in (["--stdout", "false"], ["--no-stdout"]):
+        monkeypatch.setattr(sys, "argv", [str(script), "--config", str(config), *flag])
+        assert main() == 0
+        assert captured["stdout"] is False
     monkeypatch.setattr(sys, "argv", [str(script), "--no-config"])
     assert main() == 0
     assert captured["keymap"] is None
@@ -65,3 +70,7 @@ def test_cli_overrides_config_and_can_disable_it(tmp_path, monkeypatch):
     assert captured["font_size"] == 80
     assert captured["typing_opacity"] == 0.2
     assert captured["typing_delay"] == 1.5
+    assert captured["stdout"] is False
+    monkeypatch.setattr(sys, "argv", [str(script), "--no-config", "--stdout", "true"])
+    assert main() == 0
+    assert captured["stdout"] is True

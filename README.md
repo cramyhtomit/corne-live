@@ -163,6 +163,7 @@ Command-line options override the corresponding TOML defaults for one launch.
 | `monitor_switch_key` | `--monitor-switch-key` | `"KC_LALT"` | Double-tap a basic keycode to cycle displays during live capture; empty disables |
 | `layer` | `--layer` | `0` | Valid layer in the loaded keymap |
 | `configure` | `--configure` / `--no-configure` | `false` | Open the full setup window |
+| `stdout` | `--stdout`, `--no-stdout` | `false` | Routine terminal status messages |
 | `fade` | `--fade`, `--no-fade` | `true` | Enable automatic opacity transitions |
 | `fade_after` | `--fade-after` | `3.0` | Idle seconds, 0 disables fading |
 | `fade_duration` | `--fade-duration` | `250` | Animation duration in milliseconds |
@@ -188,6 +189,7 @@ While the compact overlay is running, type a command in the same terminal and pr
 ```text
 --config-help
 --config-show
+--stdout true
 --fade false
 --typing-delay 0
 --opacity 0.85
@@ -206,7 +208,7 @@ The configuration window uses full-size keycaps and includes manual layer select
 
 ## Troubleshooting
 
-The terminal prints the current capture status, Qt window visibility, opacity and monitor every five seconds, along with capture errors and monitor changes. An opacity of 0% means the overlay has faded completely. The status `shown by Qt` describes the Qt window state. The compact Windows overlay periodically restores its topmost position while visible and also restores it when typing resumes, the monitor changes or the foreground application changes, without activating the overlay.
+Routine terminal output defaults to off to keep live command entry clear. Enter `--stdout true` while running (or start with `--stdout true` / set `stdout = true` in TOML) to see the current capture status, Qt window visibility, opacity and monitor every five seconds, along with lifecycle and monitor changes. Enter `--stdout false` to silence these messages again. Command responses and warnings/errors remain visible. An opacity of 0% means the overlay has faded completely. The status `shown by Qt` describes the Qt window state. The compact Windows overlay periodically restores its topmost position while visible and also restores it when typing resumes, the monitor changes or the foreground application changes, without activating the overlay.
 
 | Symptom | What to check |
 | --- | --- |

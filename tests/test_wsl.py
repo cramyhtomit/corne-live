@@ -9,7 +9,7 @@ def launcher_args():
                      opacity=0.65, position="bottom-right", layer=2, device=None,
                      list_keyboards=False, list_monitors=False, monitor=2, configure=False,
                      fade_after=3.0, fade_duration=250, light_show=True, font_size=75, typing_opacity=0.4, typing_delay=2.0,
-                     monitor_switch_key="KC_LALT")
+                     monitor_switch_key="KC_LALT", stdout=True)
 
 
 def test_windows_launcher_forwards_options_and_uses_separate_environment(monkeypatch):
@@ -33,7 +33,7 @@ def test_windows_launcher_forwards_options_and_uses_separate_environment(monkeyp
         "uv.exe", "run", "--project", "WINDOWS:/project", "python", "WINDOWS:/project/main.py",
         "WINDOWS:keymaps/my layout.vil", "--mode", "matrix", "--size", "100", "--opacity", "0.65",
         "--position", "bottom-right", "--layer", "2", "--fade-after", "3.0", "--fade-duration", "250",
-        "--font-size", "75", "--typing-opacity", "0.4", "--typing-delay", "2.0", "--monitor-switch-key", "KC_LALT", "--no-config", "--monitor", "2", "--light-show",
+        "--font-size", "75", "--typing-opacity", "0.4", "--typing-delay", "2.0", "--monitor-switch-key", "KC_LALT", "--no-config", "--stdout", "--monitor", "2", "--light-show",
     ]
     assert captured["command"][-2] == "--parent-token"
     assert not captured["token"].exists()

@@ -117,7 +117,7 @@ The compact overlay in live input and matrix modes uses a typing session that st
 
 Both dimming and idle fade use `fade_duration` (default 250 milliseconds). Set `typing_delay = 0` to disable the typing cooldown, or `fade = false` / `fade_after = 0` to disable both automatic opacity transitions. Pausing or stopping live capture restores the normal opacity.
 
-The terminal reports startup, capture lifecycle and errors, monitor switches, shutdown, and a status line every five seconds with capture mode, Qt window visibility, current opacity and monitor number. The status `shown by Qt` indicates that Qt considers the window shown with nonzero opacity. It does not establish Windows compositor visibility. Status lines contain no key assignments, matrix positions or typed text.
+Routine terminal output defaults to quiet (`stdout = false`) so status lines do not interrupt live command entry. Turning on `stdout` reports capture lifecycle, monitor switches, and status every five seconds with capture mode, Qt window visibility, current opacity and monitor number. Command responses and warnings/errors remain visible. The five-second topmost recovery continues regardless of the logging setting. The status `shown by Qt` indicates that Qt considers the window shown with nonzero opacity. It does not establish Windows compositor visibility. Status lines contain no key assignments, matrix positions or typed text.
 
 ## Configuration file
 
@@ -145,6 +145,7 @@ uv run main.py [keymaps/layout.vil] [options]
 | `--list-monitors` | Flag | Off | List connected monitors and exit |
 | `--layer` | Valid layer number in the keymap | `0` | Choose the manual or initial inferred layer |
 | `--configure`, `--no-configure` | Flag | Off | Open or disable the full configuration window |
+| `--stdout`, `--no-stdout` | Optional boolean or disable flag | Off | Enable routine terminal messages |
 | `--fade`, `--no-fade` | Flag | On | Enable or disable automatic opacity transitions |
 | `--fade-after` | Nonnegative seconds | `3.0` | Idle delay before fading (0 disables both opacity transitions) |
 | `--fade-duration` | Nonnegative milliseconds | `250` | Duration of fade animation |
@@ -185,7 +186,7 @@ The Windows synthetic preview was verified from a WSL terminal with help, fade, 
 - Owner-validated on the W-CORNE receiver: physical key highlighting, estimated layer switching, and ordinary Windows keypress highlighting.
 - Native Windows preview and device discovery have been verified from WSL, including the new `--list-devices` command.
 - Synthetic offscreen previews verified semantic colors, Light Show, bold readable labels, font scaling, highlighting, layer changes and the manual layer indicator. The README includes screenshots rendered from the synthetic keymap.
-- The automated suite currently passes 47 tests covering Vial parsing, geometry, layer inference, output matching, Raw Input, matrix decoding, configuration/CLI precedence, Windows forwarding, idle fade, typing cooldown/reset and double-tap detection.
+- The automated suite currently passes 49 tests covering Vial parsing, geometry, layer inference, output matching, Raw Input, matrix decoding, configuration/CLI precedence, Windows forwarding, idle fade, typing cooldown/reset and double-tap detection.
 - Direct firmware layer state, additional receiver variants, and the newest UI and dynamic opacity behavior on actual Windows hardware still need further verification.
 
 [README.md](README.md) provides public installation, compatibility, feature, configuration and troubleshooting instructions. [CONTRIBUTING.md](CONTRIBUTING.md) explains development and safe hardware reporting. [AGENTS.md](AGENTS.md) defines project constraints. A project license is pending owner selection. Local Vial exports and `config.toml` stay ignored by Git, and screenshots use synthetic layouts.

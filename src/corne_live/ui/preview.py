@@ -243,6 +243,8 @@ class Preview(QWidget):
         self.move_overlay(display)
 
     def log_status(self):
+        if not self.options.stdout:
+            return
         if self.pause.isChecked():
             capture = "paused"
         elif self.matrix is not None:
@@ -364,7 +366,9 @@ class Preview(QWidget):
         if name == "layer" and value >= len(self.keymap.layers):
             raise ValueError("Layer is outside the current keymap.")
         self.options = replace(self.options, **{name: value})
-        if name in {"fade", "fade_after", "fade_duration", "typing_delay", "typing_opacity", "opacity"}:
+        if name == "stdout":
+            logger.setLevel(logging.INFO if value else logging.WARNING)
+        elif name in {"fade", "fade_after", "fade_duration", "typing_delay", "typing_opacity", "opacity"}:
             capturing = self.matrix is not None or (self.raw is not None and self.raw.selected is not None)
             held = bool(self.inference.pressed if self.matrix is not None else self.state.held)
             self.idle_fade.reconfigure(
@@ -644,6 +648,7 @@ def run(path: Path | None = None, options: Options | None = None, *, parent_toke
                         datefmt="%H:%M:%S")
     app = QApplication([])
     options = options if options is not None else Options()
+    logger.setLevel(logging.INFO if options.stdout else logging.WARNING)
     try:
         keymap = load_vial(path) if path is not None else None
         if options.monitor is not None and not 1 <= options.monitor <= len(app.screens()):

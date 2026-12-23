@@ -5,6 +5,8 @@ from corne_live.ui.runtime_config import parse_setting
 
 
 @pytest.mark.parametrize(("command", "expected"), [
+    ("--stdout true", ("stdout", True)),
+    ("--stdout false", ("stdout", False)),
     ("--fade false", ("fade", False)),
     ("--fade true", ("fade", True)),
     ("--typing-delay=0", ("typing_delay", 0.0)),
